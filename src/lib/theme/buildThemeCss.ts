@@ -6,6 +6,7 @@ import {
   THEME_MOTION,
   THEME_RADII,
 } from '@config/theme_config';
+import { DOCK, DOCK_UNITLESS } from '@config/panel_config';
 import { SHELL, TOOLTIP } from '@config/ui_config';
 
 // Must match the var() references in src/app/globals.css.
@@ -36,6 +37,8 @@ export function buildThemeCss(): string {
     declarations(prefixed('radius', THEME_RADII)) +
     declarations(prefixed('dur', THEME_MOTION), 'ms') +
     declarations(prefixed('shell', SHELL), 'px') +
+    declarations(prefixed('dock', DOCK), 'px') +
+    declarations(prefixed('dock', DOCK_UNITLESS)) +
     declarations({ 'tooltip-delay': TOOLTIP.openDelayMs }, 'ms');
 
   const root = `:root{${shared}${declarations(THEME_COLORS[FALLBACK_THEME_MODE])}color-scheme:${FALLBACK_THEME_MODE};}`;

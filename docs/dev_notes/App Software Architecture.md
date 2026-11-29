@@ -1,9 +1,9 @@
 # App Software Architecture
 
-**Last updated:** 2026-11-28
-**Status:** **Phases 0–1 implemented** (scaffold; app shell, theming, navigation, UI primitives). Everything else is *planned*. This document describes the target architecture from `Plans/1 - Initial Development Plan.md`. Update it as each phase is built, and mark sections **Implemented** once they are.
+**Last updated:** 2026-11-29
+**Status:** **Phases 0–2 implemented** (scaffold; app shell, theming, navigation, UI primitives; Workspace docking panels and layout presets). Everything else is *planned*. This document describes the target architecture from `Plans/1 - Initial Development Plan.md`. Update it as each phase is built, and mark sections **Implemented** once they are.
 
-## 0. Current Implementation (Phases 0–1)
+## 0. Current Implementation (Phases 0–2)
 
 | Item | Detail |
 |---|---|
@@ -14,8 +14,9 @@
 | Lint / format | ESLint 10 flat config (`eslint.config.mjs`: next core-web-vitals + next typescript + prettier), Prettier (`.prettierrc.json`) |
 | Tests | Vitest 5 (`vitest.config.ts`, `tests/unit/`), Playwright (`playwright.config.ts`, `tests/e2e/`, Chromium; starts and stops the dev server itself) |
 | Path aliases | `@/*` → `src/*`, `@config/*` → `config/*` (in `tsconfig.json` and `vitest.config.ts`) |
-| Config files in use | `config/site_metadata.ts` (layout metadata), `config/theme_config.ts` (color tokens per mode, radii, motion, storage key, `data-theme`/`data-nav` attributes), `config/routes_config.ts` (routes, nav items), `config/ui_config.ts` (shell sizes, all UI strings), `config/dev_config.ts` (dev port, e2e settings, Next dev indicator position) |
-| State | Zustand: `src/stores/uiStore.ts` (theme preference + nav collapsed, persisted to localStorage key `gcs-ui`, `skipHydration` + rehydrate in `UiSync`), `src/stores/toastStore.ts` |
+| Config files in use | `config/site_metadata.ts` (layout metadata), `config/theme_config.ts` (color tokens per mode, radii, motion, storage key, `data-theme`/`data-nav` attributes), `config/routes_config.ts` (routes, nav items), `config/ui_config.ts` (shell sizes, all UI strings), `config/panel_config.ts` (panel types, built-in presets, dock sizes/theme, Workspace text, layout storage key), `config/dev_config.ts` (dev port, e2e settings, Next dev indicator position) |
+| State | Zustand: `src/stores/uiStore.ts` (theme preference + nav collapsed, persisted to localStorage key `gcs-ui`, `skipHydration` + rehydrate in `UiSync`), `src/stores/toastStore.ts`, `src/features/workspace/layoutStore.ts` (current layout, active/default preset, user presets; localStorage key `gcs-workspace`, versioned) |
+| Docking | `dockview-react` 8.x (Workspace panels) |
 | Icons | `lucide-react` |
 | Fonts | `next/font/google`: Sora (display) and Instrument Sans (body) in `src/app/fonts.ts`. **Config-paradigm exception:** next/font requires literal options at the call site |
 | Excluded | `config/EXAMPLE - *.ts` is excluded from tsc, ESLint, and Prettier (reference files from another project) |
@@ -23,7 +24,7 @@
 
 **Scripts:** `dev`, `build`, `start`, `lint`, `typecheck`, `format`, `format:check`, `test` (Vitest), `test:watch`, `test:e2e` (Playwright).
 
-**Routes today:** `/` → redirects to `/workspace`. `/workspace`, `/projects`, and `/settings` exist (empty states until Phases 2–4). `/ui-kit` is an internal gallery of every primitive for design review and isn't in the nav.
+**Routes today:** `/` → redirects to `/workspace`. `/workspace` has the docking panels (placeholder panel content). `/projects` and `/settings` exist (empty states until Phases 3–4). `/ui-kit` is an internal gallery of every primitive for design review and isn't in the nav.
 
 ### Theming pipeline (Phase 1)
 1. `config/theme_config.ts` defines color tokens per mode (`light`, `dark`), radii, and motion. `config/ui_config.ts` `SHELL` defines shell sizes.
@@ -37,6 +38,17 @@
 - **Shell** (`src/components/shell/`): `NavRail` (sections from `NAV_ITEMS`, active signal bar, collapse toggle, compact theme switcher), `ThemeSwitcher` (radio group; `compact`/`full`), `UiSync`, `SectionHeader`, `EmptyState`, `navIcons` (config icon key → lucide icon).
 - **Primitives** (`src/components/ui/`): `Button` (`primary` violet, `secondary`, `ghost`, `signal` green for the single "go" action on a screen, `danger`; `sm`/`md`), `IconButton` (label required; tooltip), `Tooltip` (hover + focus, delayed), `Field.tsx` (`TextField`, `TextAreaField`, `SelectField` with label/help/error wiring), `Checkbox` (native input, violet when checked), `Tabs` (WAI-ARIA, arrow keys skip disabled tabs, optional note like "Coming soon"), `Modal` (native `<dialog>`), `Toast` (`ToastViewport` + `toast()` helper).
 - `src/lib/cn.ts`: class-name joiner.
+- `Menu` (`src/components/ui/Menu.tsx`, Phase 2): data-driven dropdown (WAI-ARIA menu button: arrow keys, Home/End, Escape, click-away) with headings, separators, plain/checkbox/radio items, descriptions, and badges.
+
+### Workspace (Phase 2) — `src/features/workspace/`
+- `Workspace.tsx`: section header with the toolbar, the `DockviewReact` dock (theme `DOCK_THEME`, tab right-click menu `TAB_CONTEXT_MENU`), the empty-dock watermark, and the preset dialogs. Rehydrates `layoutStore` on mount and builds the dock only after hydration.
+- `useDockController.ts`: owns the `DockviewApi`. On ready it restores `currentLayout` (or applies the default preset; falls back to the factory preset with a toast if stored JSON is unusable). Layout changes are auto-saved after `LAYOUT_AUTOSAVE_DELAY_MS` and flushed on `pagehide`/unmount. Changes made while a preset loads are ignored (an "applying" guard released two animation frames later). Also handles opening and closing panels for the Window menu (new panels dock on the right edge).
+- `presets.ts`: built-in presets are **declarative steps** in config (panel, reference panel, direction, width/height ratio, inactive, params), applied with `addPanel`; sizes are set after all panels exist. `validatePresetSteps` is unit-tested against every built-in. User presets are stored as dockview `toJSON()` snapshots.
+- `layoutSignature.ts`: size-independent fingerprint (panel grouping, split structure, proportions rounded to `LAYOUT_SIGNATURE_RATIO_STEP`, floating groups). The store compares it with the active preset's signature to set `modified`, so window resizes and group-id changes don't count.
+- `layoutStore.ts`: actions `saveCurrentLayout`, `markPresetApplied`, `addUserPreset`, `updateUserPreset`, `renameUserPreset`, `deleteUserPreset`, `setDefaultPreset`; `presetNameError` (required, unique ignoring case across built-in and user presets). On rehydrate it repairs ids that point at deleted presets.
+- `panelRegistry.tsx` (panel id → component; placeholders for now), `panels/PanelPlaceholder.tsx`, `panelIcons.ts` (config icon key → lucide icon), `WorkspaceToolbar.tsx` (Layout + Window menus), `PresetDialogs.tsx` (save as / rename / delete).
+- **Dock theme:** `.gcs-dock` in `globals.css` maps dockview's `--dv-*` variables to `--gcs-*` tokens, so it follows light/dark automatically. Dock sizes come from `DOCK`/`DOCK_UNITLESS` in `config/panel_config.ts` as `--gcs-dock-*` variables (built by `buildThemeCss`).
+- Panel ids equal panel type ids: each panel type appears at most once per layout in V1.
 
 ---
 
@@ -227,6 +239,7 @@ interface GenerationProvider {
 ## 12. Change Log
 
 - 2026-11-28: Initial planned architecture written (no code yet).
+- 2026-11-29: **Phase 2 implemented**: dockview Workspace with seven placeholder panels, declarative built-in presets (Generate, Review, Minimal, Playtest, Promote), user presets (save/update/rename/delete/default), auto-save and restore of the current layout, a "modified" signature check, the Layout and Window menus, the `Menu` primitive, the dock theme, unit tests (presets, signature, store) and e2e tests (default preset, Window menu + reload, preset switching, user preset lifecycle).
 - 2026-11-29: **Phase 1 implemented**: app shell, NavRail, routes, config-driven theme pipeline with a pre-paint script, Zustand UI/toast stores, base primitives, `/ui-kit`, unit tests for the theme and e2e tests for navigation, theme persistence, and rail collapse.
 - 2026-11-28: **Phase 0 implemented**: Next.js 16 / React 19 / TS 6.0 / Tailwind 4 scaffold, ESLint 10 + Prettier, Vitest + Playwright smoke tests, `.env.example`, and `config/site_metadata.ts`, `ui_config.ts`, `dev_config.ts`.
 - 2026-11-28: Lead decisions recorded: fal.ai, single-user, Vercel + Neon + R2, dockview, video loops in V1 with other animation types marked Coming Soon, and the Character/Item/Object/Setting categories.

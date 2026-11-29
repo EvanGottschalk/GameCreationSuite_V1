@@ -1,6 +1,6 @@
 # 1 - Initial Development Plan
 
-**Status:** Approved by the lead (2026-11-28). In progress. Phases 0–1 done (Phase 1 look awaiting the lead's review).
+**Status:** Approved by the lead (2026-11-28). In progress. Phases 0–1 done (look approved 2026-11-29). Phase 2 built (2026-11-29), awaiting the lead's review.
 **Created:** 2026-11-28
 **Source of requirements:** `docs/dev_notes/App Initial Description.md` (items 1–3. Item 4 is deferred to after V1; see §9)
 **Updated:** 2026-11-28. Added item 3 (Full Mobile Native and Web App Functionality) as Phases 7–8. Recorded item 4 (Costs & Revenue) as post-V1 work. Recorded the game type (2D/3D per project) and AI gameplay coding (Claude, after V1) decisions. Added promotional materials (ads, commercials) to the Asset Generation Pipeline as Phase 6b.
@@ -60,7 +60,7 @@ Each phase ends with a working, runnable app, updated docs, and a short check-in
 
 **Done when:** `npm run dev` serves a blank app shell, and lint and tests pass.
 
-### Phase 1 — App Shell, Theming & Navigation ✅ Built (2026-11-29). Look awaiting the lead's approval
+### Phase 1 — App Shell, Theming & Navigation ✅ Done (2026-11-29; look approved by the lead)
 *Notes: Select is a styled native `<select>` for now; a custom dropdown can replace it if panels need richer options. An internal `/ui-kit` page shows every primitive. Fonts are Sora + Instrument Sans (next/font requires literals, so `src/app/fonts.ts` is a documented config exception).*
 - `AppShell` layout: left **NavRail** (Workspace, Projects, Settings icons + labels, collapsible) and a main content area.
 - Routes: `/workspace`, `/projects`, `/settings`. `/` redirects to `/workspace`.
@@ -69,7 +69,8 @@ Each phase ends with a working, runnable app, updated docs, and a short check-in
 
 **Done when:** you can move between the three sections, the theme toggle works, and the look is approved by the lead.
 
-### Phase 2 — Workspace Panel System & Layout Presets
+### Phase 2 — Workspace Panel System & Layout Presets ✅ Built (2026-11-29). Awaiting the lead's review
+*Notes: Uses `dockview-react` 8.x. The registry is `panelRegistry.tsx` (components only; titles, icons, and min sizes live in config). A **Device Preview** placeholder was added now so the Playtest preset works; its content comes in Phase 7. Presets live in the Workspace header as a **Layout** menu next to the **Window** menu. Extras: "Save changes to this preset" for user presets, a "modified" marker when the layout differs from its preset (ignoring window resizes), and a tab right-click menu (Float, Maximize, Close Others, Close). "Reset" reloads the active preset; with every panel closed, the dock offers "Reset layout". The "no project open" gate moves to Phase 3, when projects exist. `src/app/workspace/WorkspaceEmpty.tsx` is kept for it.*
 - Add dockview to `/workspace`. Panels can be resized, rearranged, docked as tabs, split, floated, and closed or reopened.
 - **Panel registry** (`src/features/workspace/panelRegistry.ts`): maps a panel type ID to its component, title, icon, and default size. Panel metadata lives in `config/panel_config.ts`.
 - Initial panel types (placeholders at first, filled in later phases):

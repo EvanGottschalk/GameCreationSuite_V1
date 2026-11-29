@@ -104,6 +104,127 @@
   }
 }
 
+/*
+ * Workspace dock theme (class from DOCK_THEME in config/panel_config.ts). Maps dockview's
+ * --dv-* variables onto the app tokens, so it follows light/dark mode with the rest of the app.
+ * Active tab in the focused group = violet selection tile, like the NavRail.
+ */
+.gcs-dock {
+  --dv-spacing-padding: var(--gcs-dock-gap);
+  --dv-border-radius: var(--gcs-radius-panel);
+  --dv-tab-border-radius: var(--gcs-radius-input);
+  --dv-sash-border-radius: var(--gcs-radius-input);
+  --dv-dropdown-border-radius: var(--gcs-radius-control);
+  --dv-tabs-and-actions-container-height: var(--gcs-dock-tab-bar-height);
+  --dv-tabs-and-actions-container-font-size: var(--gcs-dock-tab-font-size);
+  --dv-tab-font-size: var(--gcs-dock-tab-font-size);
+  --dv-tab-margin: var(--gcs-dock-tab-inset-block) var(--gcs-dock-tab-inset-inline);
+  --dv-tab-close-icon-size: var(--gcs-dock-close-icon-size);
+  --dv-floating-titlebar-height: var(--gcs-dock-floating-titlebar-height);
+  --dv-edge-drop-strip-size: var(--gcs-dock-edge-drop-strip);
+  --dv-overlay-z-index: var(--gcs-dock-overlay-z-index);
+  --dv-floating-group-dragging-opacity: var(--gcs-dock-dragging-opacity);
+  --dv-active-sash-transition-duration: var(--gcs-dur-fast);
+  --dv-active-sash-transition-delay: var(--gcs-tooltip-delay);
+  --dv-drag-over-border: none;
+
+  --dv-group-view-background-color: var(--gcs-surface);
+  --dv-tabs-and-actions-container-background-color: var(--gcs-surface);
+  --dv-activegroup-visiblepanel-tab-background-color: var(--gcs-accent-soft);
+  --dv-activegroup-hiddenpanel-tab-background-color: transparent;
+  --dv-inactivegroup-visiblepanel-tab-background-color: var(--gcs-surface-raised);
+  --dv-inactivegroup-hiddenpanel-tab-background-color: transparent;
+  --dv-activegroup-visiblepanel-tab-color: var(--gcs-fg);
+  --dv-activegroup-hiddenpanel-tab-color: var(--gcs-fg-muted);
+  --dv-inactivegroup-visiblepanel-tab-color: var(--gcs-fg);
+  --dv-inactivegroup-hiddenpanel-tab-color: var(--gcs-fg-muted);
+  --dv-tab-divider-color: transparent;
+  --dv-separator-border: transparent;
+  --dv-sash-color: transparent;
+  --dv-active-sash-color: var(--gcs-accent);
+  --dv-drag-over-background-color: var(--gcs-accent-soft);
+  --dv-drag-over-border-color: var(--gcs-accent);
+  --dv-edge-dock-indicator-color: var(--gcs-accent);
+  --dv-icon-hover-background-color: var(--gcs-surface-raised);
+  --dv-tabs-container-scrollbar-color: var(--gcs-fg-faint);
+  --dv-floating-border: 1px solid var(--gcs-line-strong);
+  --dv-floating-group-border: 1px solid var(--gcs-line-strong);
+  --dv-floating-box-shadow: 0 18px 40px -18px var(--gcs-shadow);
+  --dv-floating-titlebar-background-color: var(--gcs-surface-raised);
+  --dv-floating-titlebar-border-bottom: none;
+  --dv-context-menu-background-color: var(--gcs-surface);
+  --dv-context-menu-color: var(--gcs-fg);
+
+  box-sizing: border-box;
+  padding: var(--dv-spacing-padding);
+  background-color: var(--gcs-bg);
+  font-family: var(--font-body);
+}
+.gcs-dock .dv-dockview {
+  padding: 0;
+}
+.gcs-dock .dv-groupview {
+  border: 1px solid var(--gcs-line);
+  border-radius: var(--dv-border-radius);
+  overflow: hidden;
+}
+.gcs-dock .dv-groupview.dv-active-group {
+  border-color: var(--gcs-line-strong);
+}
+.gcs-dock .dv-tabs-and-actions-container {
+  border-bottom: 1px solid var(--gcs-line);
+  padding-inline: var(--gcs-dock-tab-bar-padding-inline);
+}
+.gcs-dock .dv-tab {
+  border-radius: var(--dv-tab-border-radius);
+  transition: background-color var(--gcs-dur-fast);
+}
+.gcs-dock .dv-tab:focus-visible::after,
+.gcs-dock .dv-tab:has(:focus-visible)::after {
+  outline: 2px solid var(--gcs-focus) !important;
+  border-radius: var(--dv-tab-border-radius);
+}
+.gcs-dock .dv-tab .dv-svg {
+  height: var(--dv-tab-close-icon-size);
+  width: var(--dv-tab-close-icon-size);
+}
+.gcs-dock .dv-sash {
+  border-radius: var(--dv-sash-border-radius);
+}
+.gcs-dock .dv-drop-target-anchor {
+  border-radius: var(--gcs-radius-control);
+}
+.gcs-dock .dv-drop-target-anchor.dv-drop-target-content {
+  border-radius: var(--dv-border-radius);
+}
+.gcs-dock .dv-resize-container {
+  border-radius: var(--dv-border-radius) !important;
+  border: none;
+}
+.gcs-dock .dv-resize-container-with-titlebar > .dv-floating-titlebar {
+  border-top-left-radius: var(--dv-border-radius);
+  border-top-right-radius: var(--dv-border-radius);
+}
+.gcs-dock .dv-context-menu {
+  border: 1px solid var(--gcs-line);
+  border-radius: var(--gcs-radius-panel);
+  padding: var(--gcs-dock-menu-padding);
+}
+.gcs-dock .dv-context-menu-item {
+  height: var(--gcs-dock-menu-item-height);
+  padding-inline: var(--gcs-dock-menu-item-padding-inline);
+  border-radius: var(--gcs-radius-control);
+  transition: background-color var(--gcs-dur-fast);
+}
+.gcs-dock .dv-context-menu-separator {
+  background: var(--gcs-line);
+  margin-block: var(--gcs-dock-menu-padding);
+}
+.gcs-dock .dv-tabs-overflow-container,
+.gcs-dock .dv-tabs-overflow-dropdown-default {
+  border-radius: var(--dv-dropdown-border-radius);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -1,7 +1,7 @@
 # App UI Architecture
 
 **Last updated:** 2026-11-29
-**Status:** **Shell implemented (Phase 1):** NavRail, the three section routes with empty states, the theme switcher, and the base primitives. Panels, projects, and settings content are *planned*. This maps how every section, menu, and panel connects, based on `Plans/1 - Initial Development Plan.md`. Update it as the UI is built.
+**Status:** **Shell implemented (Phase 1):** NavRail, the three section routes, the theme switcher, and the base primitives. **Workspace panels and layout presets implemented (Phase 2)** with placeholder panel content. Projects, settings content, and real panel content are *planned*. This maps how every section, menu, and panel connects, based on `Plans/1 - Initial Development Plan.md`. Update it as the UI is built.
 
 ---
 
@@ -30,8 +30,8 @@
 - `/ui-kit` (internal, not in the nav) shows every primitive for design review.
 - Visual language ✅: violet-tinted surfaces (never neutral black or cream). **Violet** = brand and selection (selected tiles, checked boxes, primary buttons, focus). **Green "signal"** = live/active/go only (active nav marker, the Generate button, success toasts). Type: **Sora** for titles and nav labels, **Instrument Sans** for everything else. Corner radii grow with container size (input 6 → control 8 → tile 10 → panel 12 → dialog 14). All tokens are in `config/theme_config.ts`.
 
-### Phase 1 placeholder behavior
-- **Workspace** empty state: "Open a project" (→ `/projects`) and "New project" (shows a "Not built yet" toast until Phase 3).
+### Placeholder behavior (until later phases)
+- **Workspace** always shows the dock for now. The "no project open" empty state ("Open a project" / "New project") comes back in Phase 3, when projects exist. Each panel shows a placeholder: its icon, what it will do, and the phase that builds it.
 - **Projects** empty state + header "New project" button (same toast until Phase 3).
 - **Settings → Appearance → Theme**: full labeled theme switcher. It shares state with the rail's switcher.
 
@@ -40,12 +40,17 @@
 ```
 NavRail
  ├─ Workspace ──────────► /workspace[?project=<id>]
- │                          ├─ Workspace TopBar
- │                          │   ├─ Active project name + Project Switcher ──► switches ?project
- │                          │   ├─ "Project Settings" button ─────────────► /projects/<id>/settings
- │                          │   ├─ Window menu ─► open/close panel types
- │                          │   └─ Layout Preset menu ─► Load / Save As / Rename / Delete / Set Default / Reset
- │                          └─ Dock area (dockview panels, see §3)
+ │                          ├─ Workspace header (SectionHeader)
+ │                          │   ├─ Active project name + Project Switcher ──► switches ?project   (Phase 3)
+ │                          │   ├─ "Project Settings" button ─────────────► /projects/<id>/settings (Phase 3)
+ │                          │   ├─ Layout menu ✅ ("Layout: <preset> [modified]")
+ │                          │   │     Built-in presets · Your presets (radio; "Default" badge)
+ │                          │   │     Save layout as… · Save changes to this preset* · Rename preset…* · Delete preset…*
+ │                          │   │     Use as default · Reset to preset            (* user presets only)
+ │                          │   └─ Window menu ✅ ─► show/hide each panel type (checkbox items)
+ │                          └─ Dock area ✅ (dockview panels, see §3)
+ │                                ├─ Tab right-click: Float · Maximize · Close Others · Close
+ │                                └─ All panels closed ─► "All panels are closed" + "Reset layout"
  │
  ├─ Projects ───────────► /projects
  │                          ├─ Toolbar: Search · Sort · View (grid/list) · "New Project"
@@ -79,7 +84,9 @@ If the user opens **Workspace** with no active project, the dock area shows an e
 
 ## 3. Workspace Panels
 
-Panels are registered in `panelRegistry`, and their metadata is in `config/panel_config.ts`. Any panel can be resized, docked as a tab, split, floated, or closed. The Window menu reopens closed panels.
+Panels are registered in `panelRegistry`, and their metadata is in `config/panel_config.ts`. Any panel can be resized, docked as a tab, split, floated, or closed. The Window menu reopens closed panels; a reopened panel docks on the right edge. ✅ All seven panel types exist as placeholders (Phase 2). Their content is built in the phases listed in each placeholder.
+
+**Dock look ✅:** groups are rounded panels (radius `panel`) separated by a small gap on the app background. The visible tab of the focused group uses the violet selection tile (`accent-soft`), like the NavRail; other visible tabs use `surface-raised`. Sashes light up violet on hover, and drop targets are violet-tinted. Floating panels get a raised border and shadow.
 
 | Panel | Purpose | Reads | Writes |
 |---|---|---|---|
@@ -116,14 +123,17 @@ Panels never call each other directly. All connections go through the shared sto
 
 ## 4. Layout Presets
 
+✅ Implemented in Phase 2.
 - **Built-in presets** (defined in config):
-  - **Generate**: Reference Board (left), Generation (center), Preview (right)
+  - **Generate** (factory default): Reference Board + Category Guide tab (left, 28%), Generation (center, 42%), Preview (right, 30%)
   - **Review**: Asset Library (left), Preview (center), Inspector (right)
   - **Minimal**: Generation only
-  - **Playtest**: Device Preview (phone + desktop side by side), Asset Library, Inspector
+  - **Playtest**: Device Preview (left, 72%), Asset Library over Inspector (right)
   - **Promote**: Reference Board, Generation (Promotional mode), Preview with Ad Composer
-- **User presets** are saved from the current layout via the Layout Preset menu. They can be managed there and in Settings → Workspace.
-- The active layout auto-saves and is restored on reload.
+- **User presets** are saved from the current layout via the Layout menu. They can be managed there, and in Settings → Workspace from Phase 4.
+- The current layout auto-saves and is restored on reload. Switching presets replaces it.
+- The Layout button shows **modified** when the layout differs from the active preset. Window resizes don't count. **Reset to preset** discards the changes.
+- Deleting a preset leaves the dock as it is. If the deleted preset was the default, the default goes back to Generate.
 
 ## 5. Global UI Elements
 
@@ -139,6 +149,7 @@ Panels never call each other directly. All connections go through the shared sto
 
 ## 7. Change Log
 
+- 2026-11-29: Phase 2 built: dockview Workspace, seven placeholder panels, the Layout and Window menus in the Workspace header, user presets, the "modified" marker, the tab right-click menu, and the empty-dock state.
 - 2026-11-29: Phase 1 built: NavRail (signal bar, compact mode, theme switcher, collapse), section headers and empty states, Settings → Appearance, `/ui-kit`.
 - 2026-11-28: Initial planned UI map written (no UI built yet).
 - 2026-11-28: Added the model picker, the Coming Soon output types, and the final category list.
