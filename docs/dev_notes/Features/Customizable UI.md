@@ -1,6 +1,6 @@
 # Feature: Customizable UI
 
-**Status:** Planned (V1, Plan 1 Phases 1–4)
+**Status:** In progress. Phase 1 (shell, nav, themes, primitives) built 2026-11-29. Phases 2–4 planned.
 **Source:** `App Initial Description.md` item 1
 
 ## Summary

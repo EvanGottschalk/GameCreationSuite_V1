@@ -9,6 +9,10 @@ export const E2E_BASE_URL = `http://localhost:${DEV_SERVER_PORT}`;
 // Max time (ms) Playwright waits for the dev server to boot. Used by playwright.config.ts.
 export const E2E_WEB_SERVER_TIMEOUT_MS = 120_000;
 
+// Corner for the Next.js dev-tools button. Bottom-left (Next's default) covers the NavRail's
+// collapse button. Used by next.config.ts.
+export const NEXT_DEV_INDICATOR_POSITION = 'bottom-right' as const;
+
 // Test file locations. Used by vitest.config.ts and playwright.config.ts.
 export const UNIT_TEST_GLOB = 'tests/unit/**/*.test.ts';
 export const E2E_TEST_DIR = 'tests/e2e';

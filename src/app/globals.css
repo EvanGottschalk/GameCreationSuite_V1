@@ -1,3 +1,115 @@
 @import 'tailwindcss';
 
-/* Theme tokens (light/dark, green + purple accents) are added in Phase 1 from config/theme_config.ts. */
+/*
+ * No literal colors, sizes, or durations here. Values come from config/theme_config.ts and
+ * config/ui_config.ts as --gcs-* variables (built by src/lib/theme/buildThemeCss.ts and injected
+ * in src/app/layout.tsx). This file only maps those variables to Tailwind utilities.
+ */
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+/* Compact rail: when the user collapses it, and always on small screens. */
+@custom-variant rail-compact {
+  &:where([data-nav='collapsed'], [data-nav='collapsed'] *) {
+    @slot;
+  }
+  @media (width < theme(--breakpoint-md)) {
+    @slot;
+  }
+}
+
+@theme inline {
+  /* Remove Tailwind's default palette so only config colors exist. */
+  --color-*: initial;
+
+  --color-bg: var(--gcs-bg);
+  --color-surface: var(--gcs-surface);
+  --color-surface-raised: var(--gcs-surface-raised);
+  --color-surface-sunken: var(--gcs-surface-sunken);
+  --color-line: var(--gcs-line);
+  --color-line-strong: var(--gcs-line-strong);
+  --color-fg: var(--gcs-fg);
+  --color-fg-muted: var(--gcs-fg-muted);
+  --color-fg-faint: var(--gcs-fg-faint);
+  --color-accent: var(--gcs-accent);
+  --color-accent-strong: var(--gcs-accent-strong);
+  --color-accent-soft: var(--gcs-accent-soft);
+  --color-accent-contrast: var(--gcs-accent-contrast);
+  --color-signal: var(--gcs-signal);
+  --color-signal-soft: var(--gcs-signal-soft);
+  --color-signal-contrast: var(--gcs-signal-contrast);
+  --color-danger: var(--gcs-danger);
+  --color-danger-soft: var(--gcs-danger-soft);
+  --color-warning: var(--gcs-warning);
+  --color-focus: var(--gcs-focus);
+  --color-overlay: var(--gcs-overlay);
+
+  --radius-input: var(--gcs-radius-input);
+  --radius-control: var(--gcs-radius-control);
+  --radius-tile: var(--gcs-radius-tile);
+  --radius-panel: var(--gcs-radius-panel);
+  --radius-dialog: var(--gcs-radius-dialog);
+
+  --font-sans: var(--font-body-face), ui-sans-serif, system-ui, sans-serif;
+  --font-body: var(--font-body-face), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-display-face), ui-sans-serif, system-ui, sans-serif;
+
+  --shadow-panel: 0 18px 40px -18px var(--gcs-shadow);
+  --shadow-signal: 0 0 12px 0 var(--gcs-signal);
+
+  --spacing-rail: var(--gcs-shell-rail-width-expanded);
+  --spacing-rail-collapsed: var(--gcs-shell-rail-width-collapsed);
+  --spacing-tile: var(--gcs-shell-rail-tile-height);
+  --spacing-topbar: var(--gcs-shell-top-bar-height);
+}
+
+@layer base {
+  html,
+  body {
+    height: 100%;
+  }
+
+  body {
+    background-color: var(--gcs-bg);
+    color: var(--gcs-fg);
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--gcs-focus);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: var(--gcs-accent-soft);
+  }
+}
+
+@layer utilities {
+  .duration-fast {
+    transition-duration: var(--gcs-dur-fast);
+  }
+  .duration-base {
+    transition-duration: var(--gcs-dur-base);
+  }
+  .duration-slow {
+    transition-duration: var(--gcs-dur-slow);
+  }
+  .delay-tooltip {
+    transition-delay: var(--gcs-tooltip-delay);
+  }
+  /* The NavRail's active marker: signal green fading into violet. */
+  .signal-bar {
+    background-image: linear-gradient(to bottom, var(--gcs-signal), var(--gcs-accent));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+    transition-delay: 0ms !important;
+  }
+}

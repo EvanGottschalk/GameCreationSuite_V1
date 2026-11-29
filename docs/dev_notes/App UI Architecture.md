@@ -1,7 +1,7 @@
 # App UI Architecture
 
-**Last updated:** 2026-11-28
-**Status:** *Planned.* No UI has been built yet. This maps how every section, menu, and panel connects, based on `Plans/1 - Initial Development Plan.md`. Update it as the UI is built.
+**Last updated:** 2026-11-29
+**Status:** **Shell implemented (Phase 1):** NavRail, the three section routes with empty states, the theme switcher, and the base primitives. Panels, projects, and settings content are *planned*. This maps how every section, menu, and panel connects, based on `Plans/1 - Initial Development Plan.md`. Update it as the UI is built.
 
 ---
 
@@ -19,10 +19,21 @@
 └────┴──────────────────────────────────────────────────────────────┘
 ```
 
-- **NavRail** (left column, always visible, collapsible). Items in order: **Workspace**, **Projects**, **Settings**. A theme toggle (light/dark) sits at the bottom.
+- **NavRail** (left column, always visible, collapsible) ✅. Items in order: **Workspace**, **Projects**, **Settings**.
+  - Top: wordmark ("GameCreationSuite", or "GCS" when compact).
+  - Active item: violet tile + a lit green-to-violet **signal bar** on its left edge (the shell's one bold element).
+  - Bottom: compact **theme switcher** (Match system / Light / Dark) and the **collapse toggle**. The collapsed state is remembered across reloads.
+  - Compact mode (icons only, with label bubbles on hover/focus) when collapsed **or** below the `md` breakpoint. The collapse toggle is hidden on small screens.
   - *After V1:* a **Costs & Revenue** item (`/costs-revenue`) will be added to the NavRail. It is not built in V1; see Plan 1 §9.
-- `/` redirects to `/workspace`.
-- Visual language: clean, sleek, futuristic. Green and purple accents. Light and dark mode. All tokens are in `config/theme_config.ts`.
+- Each section starts with a **SectionHeader** bar (title + right-aligned actions) the same height as the rail's wordmark row.
+- `/` redirects to `/workspace` ✅.
+- `/ui-kit` (internal, not in the nav) shows every primitive for design review.
+- Visual language ✅: violet-tinted surfaces (never neutral black or cream). **Violet** = brand and selection (selected tiles, checked boxes, primary buttons, focus). **Green "signal"** = live/active/go only (active nav marker, the Generate button, success toasts). Type: **Sora** for titles and nav labels, **Instrument Sans** for everything else. Corner radii grow with container size (input 6 → control 8 → tile 10 → panel 12 → dialog 14). All tokens are in `config/theme_config.ts`.
+
+### Phase 1 placeholder behavior
+- **Workspace** empty state: "Open a project" (→ `/projects`) and "New project" (shows a "Not built yet" toast until Phase 3).
+- **Projects** empty state + header "New project" button (same toast until Phase 3).
+- **Settings → Appearance → Theme**: full labeled theme switcher. It shares state with the rail's switcher.
 
 ## 2. Navigation Map
 
@@ -128,6 +139,7 @@ Panels never call each other directly. All connections go through the shared sto
 
 ## 7. Change Log
 
+- 2026-11-29: Phase 1 built: NavRail (signal bar, compact mode, theme switcher, collapse), section headers and empty states, Settings → Appearance, `/ui-kit`.
 - 2026-11-28: Initial planned UI map written (no UI built yet).
 - 2026-11-28: Added the model picker, the Coming Soon output types, and the final category list.
 - 2026-11-28: Added the Platform Focus choice, the Device Preview panel, the Playtest preset, and Project Settings → Platforms/Export. Noted the post-V1 Costs & Revenue nav item.

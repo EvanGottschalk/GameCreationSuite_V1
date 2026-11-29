@@ -1,6 +1,6 @@
 # 1 - Initial Development Plan
 
-**Status:** Approved by the lead (2026-11-28). In progress. Phase 0 done.
+**Status:** Approved by the lead (2026-11-28). In progress. Phases 0–1 done (Phase 1 look awaiting the lead's review).
 **Created:** 2026-11-28
 **Source of requirements:** `docs/dev_notes/App Initial Description.md` (items 1–3. Item 4 is deferred to after V1; see §9)
 **Updated:** 2026-11-28. Added item 3 (Full Mobile Native and Web App Functionality) as Phases 7–8. Recorded item 4 (Costs & Revenue) as post-V1 work. Recorded the game type (2D/3D per project) and AI gameplay coding (Claude, after V1) decisions. Added promotional materials (ads, commercials) to the Asset Generation Pipeline as Phase 6b.
@@ -60,7 +60,8 @@ Each phase ends with a working, runnable app, updated docs, and a short check-in
 
 **Done when:** `npm run dev` serves a blank app shell, and lint and tests pass.
 
-### Phase 1 — App Shell, Theming & Navigation
+### Phase 1 — App Shell, Theming & Navigation ✅ Built (2026-11-29). Look awaiting the lead's approval
+*Notes: Select is a styled native `<select>` for now; a custom dropdown can replace it if panels need richer options. An internal `/ui-kit` page shows every primitive. Fonts are Sora + Instrument Sans (next/font requires literals, so `src/app/fonts.ts` is a documented config exception).*
 - `AppShell` layout: left **NavRail** (Workspace, Projects, Settings icons + labels, collapsible) and a main content area.
 - Routes: `/workspace`, `/projects`, `/settings`. `/` redirects to `/workspace`.
 - Theme system: light/dark tokens in `config/theme_config.ts` (green + purple accents, surfaces, borders, glow effects for the futuristic feel). `ThemeProvider` saves the user's choice, follows the system preference by default, and avoids a flash of the wrong theme on load.

@@ -1,9 +1,9 @@
 # App Software Architecture
 
 **Last updated:** 2026-11-28
-**Status:** **Phase 0 (scaffold) implemented.** Everything else is *planned*. This document describes the target architecture from `Plans/1 - Initial Development Plan.md`. Update it as each phase is built, and mark sections **Implemented** once they are.
+**Status:** **Phases 0–1 implemented** (scaffold; app shell, theming, navigation, UI primitives). Everything else is *planned*. This document describes the target architecture from `Plans/1 - Initial Development Plan.md`. Update it as each phase is built, and mark sections **Implemented** once they are.
 
-## 0. Current Implementation (Phase 0)
+## 0. Current Implementation (Phases 0–1)
 
 | Item | Detail |
 |---|---|
@@ -14,13 +14,29 @@
 | Lint / format | ESLint 10 flat config (`eslint.config.mjs`: next core-web-vitals + next typescript + prettier), Prettier (`.prettierrc.json`) |
 | Tests | Vitest 5 (`vitest.config.ts`, `tests/unit/`), Playwright (`playwright.config.ts`, `tests/e2e/`, Chromium; starts and stops the dev server itself) |
 | Path aliases | `@/*` → `src/*`, `@config/*` → `config/*` (in `tsconfig.json` and `vitest.config.ts`) |
-| Config files in use | `config/site_metadata.ts` (layout metadata), `config/ui_config.ts` (placeholder home), `config/dev_config.ts` (dev port, e2e URL/timeouts, test locations) |
+| Config files in use | `config/site_metadata.ts` (layout metadata), `config/theme_config.ts` (color tokens per mode, radii, motion, storage key, `data-theme`/`data-nav` attributes), `config/routes_config.ts` (routes, nav items), `config/ui_config.ts` (shell sizes, all UI strings), `config/dev_config.ts` (dev port, e2e settings, Next dev indicator position) |
+| State | Zustand: `src/stores/uiStore.ts` (theme preference + nav collapsed, persisted to localStorage key `gcs-ui`, `skipHydration` + rehydrate in `UiSync`), `src/stores/toastStore.ts` |
+| Icons | `lucide-react` |
+| Fonts | `next/font/google`: Sora (display) and Instrument Sans (body) in `src/app/fonts.ts`. **Config-paradigm exception:** next/font requires literal options at the call site |
 | Excluded | `config/EXAMPLE - *.ts` is excluded from tsc, ESLint, and Prettier (reference files from another project) |
 | Env | `.env.example` lists `DATABASE_URL`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `FAL_KEY` |
 
 **Scripts:** `dev`, `build`, `start`, `lint`, `typecheck`, `format`, `format:check`, `test` (Vitest), `test:watch`, `test:e2e` (Playwright).
 
-**Routes today:** `/` (placeholder home). It becomes a redirect to `/workspace` in Phase 1.
+**Routes today:** `/` → redirects to `/workspace`. `/workspace`, `/projects`, and `/settings` exist (empty states until Phases 2–4). `/ui-kit` is an internal gallery of every primitive for design review and isn't in the nav.
+
+### Theming pipeline (Phase 1)
+1. `config/theme_config.ts` defines color tokens per mode (`light`, `dark`), radii, and motion. `config/ui_config.ts` `SHELL` defines shell sizes.
+2. `src/lib/theme/buildThemeCss.ts` turns them into `--gcs-*` CSS variables: `:root` (shared tokens + fallback mode) and `:root[data-theme="<mode>"]`. `src/app/layout.tsx` injects them as a `<style>` tag in `<head>`.
+3. `src/app/globals.css` maps the variables to Tailwind utilities with `@theme inline` (`bg-surface`, `text-fg-muted`, `rounded-tile`, `w-rail`, `h-topbar`, …). Tailwind's default palette is removed (`--color-*: initial`), so **only config colors can be used**.
+4. **No flash on load:** `src/lib/theme/themeInitScript.ts` runs inline before paint. It reads `localStorage['gcs-ui']`, resolves "system" with `matchMedia`, and sets `data-theme` (and `data-nav` if the rail is collapsed) on `<html>`.
+5. `src/components/shell/UiSync.tsx` rehydrates the store after mount and keeps the attributes in sync from then on, including live OS theme changes when set to "Match system".
+6. Custom Tailwind variants: `dark:` (from `data-theme`) and `rail-compact:` (active when `data-nav="collapsed"` **or** the screen is narrower than the `md` breakpoint).
+
+### Components (Phase 1)
+- **Shell** (`src/components/shell/`): `NavRail` (sections from `NAV_ITEMS`, active signal bar, collapse toggle, compact theme switcher), `ThemeSwitcher` (radio group; `compact`/`full`), `UiSync`, `SectionHeader`, `EmptyState`, `navIcons` (config icon key → lucide icon).
+- **Primitives** (`src/components/ui/`): `Button` (`primary` violet, `secondary`, `ghost`, `signal` green for the single "go" action on a screen, `danger`; `sm`/`md`), `IconButton` (label required; tooltip), `Tooltip` (hover + focus, delayed), `Field.tsx` (`TextField`, `TextAreaField`, `SelectField` with label/help/error wiring), `Checkbox` (native input, violet when checked), `Tabs` (WAI-ARIA, arrow keys skip disabled tabs, optional note like "Coming soon"), `Modal` (native `<dialog>`), `Toast` (`ToastViewport` + `toast()` helper).
+- `src/lib/cn.ts`: class-name joiner.
 
 ---
 
@@ -211,6 +227,7 @@ interface GenerationProvider {
 ## 12. Change Log
 
 - 2026-11-28: Initial planned architecture written (no code yet).
+- 2026-11-29: **Phase 1 implemented**: app shell, NavRail, routes, config-driven theme pipeline with a pre-paint script, Zustand UI/toast stores, base primitives, `/ui-kit`, unit tests for the theme and e2e tests for navigation, theme persistence, and rail collapse.
 - 2026-11-28: **Phase 0 implemented**: Next.js 16 / React 19 / TS 6.0 / Tailwind 4 scaffold, ESLint 10 + Prettier, Vitest + Playwright smoke tests, `.env.example`, and `config/site_metadata.ts`, `ui_config.ts`, `dev_config.ts`.
 - 2026-11-28: Lead decisions recorded: fal.ai, single-user, Vercel + Neon + R2, dockview, video loops in V1 with other animation types marked Coming Soon, and the Character/Item/Object/Setting categories.
 - 2026-11-28: Added item 3 (multi-platform games): platformFocus, UI profiles, game runtime, Device Preview, and web/Capacitor export. Added job cost tracking as groundwork for item 4 (Costs & Revenue, after V1).

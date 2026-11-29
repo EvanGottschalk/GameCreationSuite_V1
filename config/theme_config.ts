@@ -1,0 +1,105 @@
+// Theme tokens for the GameCreationSuite UI.
+// Each token becomes a CSS variable (`--gcs-<token>`) through src/lib/theme/buildThemeCss.ts. The
+// variables are injected by src/app/layout.tsx, and src/app/globals.css maps them to Tailwind
+// utilities (e.g. `bg-surface`, `text-accent`).
+//
+// Color roles:
+//   accent : violet, the brand and selection color (selected items, focus, primary buttons)
+//   signal : green, used only for "live / active / go" (active nav marker, Generate, success)
+
+export const THEME_MODES = ['light', 'dark'] as const; // Concrete themes applied via data-theme on <html>
+export type ThemeMode = (typeof THEME_MODES)[number];
+
+export const THEME_PREFERENCES = ['system', 'light', 'dark'] as const; // What the user can pick
+export type ThemePreference = (typeof THEME_PREFERENCES)[number];
+
+export const DEFAULT_THEME_PREFERENCE: ThemePreference = 'system'; // Used by src/stores/uiStore.ts
+export const FALLBACK_THEME_MODE: ThemeMode = 'dark'; // Used if system preference can't be read
+
+// Media query that decides "Match system". Used by themeInitScript.ts and UiSync.tsx.
+export const SYSTEM_LIGHT_QUERY = '(prefers-color-scheme: light)';
+
+// localStorage key for persisted UI state (theme, nav collapsed). Used by src/stores/uiStore.ts and
+// the pre-paint script in src/lib/theme/themeInitScript.ts.
+export const UI_STORAGE_KEY = 'gcs-ui';
+
+// Attribute set on <html> to select the theme. Used by themeInitScript.ts, ThemeSync.tsx, buildThemeCss.ts.
+export const THEME_ATTRIBUTE = 'data-theme';
+
+// Attribute + value set on <html> when the NavRail is collapsed. Must match the `rail-compact`
+// variant selector in src/app/globals.css. Used by themeInitScript.ts and UiSync.tsx.
+export const NAV_ATTRIBUTE = 'data-nav';
+export const NAV_COLLAPSED_VALUE = 'collapsed';
+
+// Color tokens per mode. Keys must match the Tailwind mapping in src/app/globals.css.
+export const THEME_COLORS: Record<ThemeMode, Record<string, string>> = {
+  dark: {
+    bg: '#100E18', // App background (ink violet)
+    surface: '#181523', // Panels, nav rail
+    'surface-raised': '#201C2D', // Inputs, hovered rows, menus
+    'surface-sunken': '#0C0A13', // Wells, code, empty-state areas
+    line: '#2E2942', // Hairline borders
+    'line-strong': '#463E63', // Borders on hover/focus-adjacent
+    fg: '#ECE9F5', // Primary text
+    'fg-muted': '#9E98B4', // Secondary text
+    'fg-faint': '#6C6684', // Placeholder / disabled text
+    accent: '#A07BFF', // Violet: brand, selection, primary
+    'accent-strong': '#B79AFF', // Violet hover
+    'accent-soft': '#2A2145', // Violet tint backgrounds (selected tile)
+    'accent-contrast': '#120B24', // Text on accent fills
+    signal: '#3BE8A8', // Green: live/active/go
+    'signal-soft': '#11332A', // Green tint backgrounds
+    'signal-contrast': '#04140E', // Text on signal fills
+    danger: '#FF6B81', // Destructive actions / errors
+    'danger-soft': '#3A1622',
+    warning: '#FFC15E',
+    focus: '#B79AFF', // Focus ring
+    overlay: 'rgba(6, 5, 12, 0.72)', // Modal backdrop
+    shadow: 'rgba(0, 0, 0, 0.45)', // Elevation shadow color
+  },
+  light: {
+    bg: '#F2F1F7', // App background (cool mist)
+    surface: '#FFFFFF',
+    'surface-raised': '#F7F6FB',
+    'surface-sunken': '#E9E7F2',
+    line: '#DEDAEA',
+    'line-strong': '#C4BEDA',
+    fg: '#1C1830',
+    'fg-muted': '#5D5776',
+    'fg-faint': '#9690AC',
+    accent: '#6B42E0',
+    'accent-strong': '#5530C8',
+    'accent-soft': '#ECE5FF',
+    'accent-contrast': '#FFFFFF',
+    signal: '#0A9A68',
+    'signal-soft': '#DDF6EC',
+    'signal-contrast': '#FFFFFF',
+    danger: '#D93654',
+    'danger-soft': '#FCE4E9',
+    warning: '#B97500',
+    focus: '#6B42E0',
+    overlay: 'rgba(28, 24, 48, 0.38)',
+    shadow: 'rgba(28, 24, 48, 0.14)',
+  },
+};
+
+// Radii follow hierarchy: bigger containers get bigger radii. Used via Tailwind `rounded-*` mapping in globals.css.
+export const THEME_RADII = {
+  input: '6px', // Inputs, checkboxes, selects
+  control: '8px', // Buttons, tabs
+  tile: '10px', // Nav rail tiles
+  panel: '12px', // Panels, menus, toasts
+  dialog: '14px', // Modals
+};
+
+// Fonts: Sora (display: section titles, nav labels, wordmark) and Instrument Sans (body).
+// EXCEPTION to the config paradigm: next/font requires its options to be literals written at the
+// call site, so the families, weights, and CSS variable names (--font-display-face,
+// --font-body-face) live in src/app/fonts.ts. src/app/globals.css maps them to `font-display` / `font-body`.
+
+// Motion durations (ms). Used via CSS variables in globals.css.
+export const THEME_MOTION = {
+  fast: 120,
+  base: 180,
+  slow: 260,
+};

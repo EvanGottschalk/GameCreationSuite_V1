@@ -8,6 +8,13 @@ import {
   SITE_TITLE_TEMPLATE,
   SITE_URL,
 } from '@config/site_metadata';
+import { NavRail } from '@/components/shell/NavRail';
+import { UiSync } from '@/components/shell/UiSync';
+import { ToastViewport } from '@/components/ui/Toast';
+import { cn } from '@/lib/cn';
+import { buildThemeCss } from '@/lib/theme/buildThemeCss';
+import { buildThemeInitScript } from '@/lib/theme/themeInitScript';
+import { bodyFont, displayFont } from './fonts';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -29,10 +36,29 @@ export const metadata: Metadata = {
   },
 };
 
+const themeCss = buildThemeCss();
+const themeInitScript = buildThemeInitScript();
+
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
-      <body className="antialiased">{children}</body>
+    // The pre-paint script sets data-theme / data-nav before React hydrates.
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={cn(displayFont.variable, bodyFont.variable)}
+    >
+      <head>
+        <style dangerouslySetInnerHTML={{ __html: themeCss }} />
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
+      <body>
+        <UiSync />
+        <div className="flex h-dvh overflow-hidden">
+          <NavRail />
+          <main className="flex min-w-0 flex-1 flex-col overflow-hidden">{children}</main>
+        </div>
+        <ToastViewport />
+      </body>
     </html>
   );
 }

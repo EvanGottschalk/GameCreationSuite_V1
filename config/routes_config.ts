@@ -1,0 +1,29 @@
+// Route paths and left-nav ordering. Used by src/components/shell/NavRail.tsx and src/app/page.tsx.
+
+export const ROUTES = {
+  home: '/',
+  workspace: '/workspace',
+  projects: '/projects',
+  settings: '/settings',
+  uiKit: '/ui-kit', // Internal component gallery for design review (not in the nav)
+} as const;
+
+// Where `/` sends the user. Used by src/app/page.tsx.
+export const DEFAULT_ROUTE = ROUTES.workspace;
+
+// Icon keys map to lucide-react components in src/components/shell/navIcons.ts.
+export type NavIconKey = 'workspace' | 'projects' | 'settings';
+
+export interface NavItem {
+  id: string;
+  label: string;
+  href: string;
+  icon: NavIconKey;
+}
+
+// Main sections, in rail order. Costs & Revenue is added here after V1.
+export const NAV_ITEMS: NavItem[] = [
+  { id: 'workspace', label: 'Workspace', href: ROUTES.workspace, icon: 'workspace' },
+  { id: 'projects', label: 'Projects', href: ROUTES.projects, icon: 'projects' },
+  { id: 'settings', label: 'Settings', href: ROUTES.settings, icon: 'settings' },
+];
