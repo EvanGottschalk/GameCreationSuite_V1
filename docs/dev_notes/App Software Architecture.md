@@ -22,12 +22,12 @@
 │  Provider adapters: GenerationProvider (image / video / text)                     │
 └───────┬───────────────────────────┬──────────────────────────────┬───────────────┘
         │ Prisma                    │ S3 API                       │ HTTPS
-   PostgreSQL                 Object storage                 AI provider APIs
+   Neon (PostgreSQL)          Cloudflare R2                  fal.ai (more later)
 ```
 
 ## 2. Tech Stack
 
-Next.js (App Router) + TypeScript · Tailwind CSS (theme tokens as CSS variables) · dockview · Zustand · Zod · Prisma + PostgreSQL · S3-compatible storage · Vitest + Playwright.
+Next.js (App Router) + TypeScript · Tailwind CSS (theme tokens as CSS variables) · dockview · Zustand · Zod · Prisma + Neon Postgres · Cloudflare R2 (S3-compatible) · fal.ai · Vitest + Playwright. Hosted on **Vercel**. **Single-user** in V1 (no auth).
 
 ## 3. Directory Layout (planned)
 
@@ -75,11 +75,19 @@ Every literal value lives in `config/*.ts` and is imported through the `@config/
 | Entity | Key fields |
 |---|---|
 | **Project** | id, name, description, coverAssetId, tags[], settings (defaultCategory, providerOverrides, customCategories[]), createdAt, updatedAt, archived |
-| **Asset** | id, projectId, name, kind (`text`\|`image`\|`video`\|`animation`), categoryId, tags[], content (text) or fileKey, thumbnailKey, source (`uploaded`\|`generated`), pinnedReferenceIds[], lineage { jobId, inputAssetIds[] } |
+| **Asset** | id, projectId, name, kind (`text`\|`image`\|`video`\|`video_loop`; later `sprite_sheet`, `rig_animation`), categoryId, tags[], content (text) or fileKey, thumbnailKey, source (`uploaded`\|`generated`), pinnedReferenceIds[], lineage { jobId, inputAssetIds[] } |
 | **Category** | id, label, aiDescription, builtIn (bool), projectId (null for built-in) |
 | **LayoutPreset** | id, name, builtIn, dockviewJson, isDefault |
-| **GenerationJob** | id, projectId, categoryId, outputKind, inputAssetIds[], chatMessage, builtPrompt, provider, model, status (`queued`\|`running`\|`succeeded`\|`failed`), outputAssetIds[], error, timestamps |
-| **AppSettings** | theme, density, defaultPresetId, defaultProviders, … |
+| **GenerationJob** | id, projectId, categoryId, outputKind, modelId, inputAssetIds[], chatMessage, builtPrompt, provider, model, status (`queued`\|`running`\|`succeeded`\|`failed`), outputAssetIds[], error, timestamps |
+| **AppSettings** | theme, density, defaultPresetId, defaultModels (per output kind), … |
+
+**Built-in categories** (from `config/asset_categories_config.ts`):
+- **Character**: the player, NPCs, and enemies.
+- **Item**: assets a player may collect, hold, and wear.
+- **Object**: assets that exist in the game world.
+- **Setting**: areas or whole game worlds. Settings give context when generating other assets, and are sometimes used as backdrops.
+
+**Output kinds** (from `config/generation_config.ts`): `image` and `video_loop` are available in V1. `sprite_sheet`, `rig_animation`, and others are listed with `available: false` and show as "Coming Soon".
 
 ## 6. State Management
 
@@ -99,10 +107,10 @@ Data access goes through **repository interfaces** (`ProjectRepository`, `AssetR
 ## 8. Asset Generation Pipeline
 
 1. **Select:** the user ticks text and image/video items on the Reference Board, which updates `selectionStore`.
-2. **Configure:** in the Generation panel, the user picks a category (dropdown), the output kind, and an optional chat message.
-3. **Submit:** the client sends `POST /api/generate` with `{ projectId, categoryId, outputKind, inputAssetIds, chatMessage }`.
+2. **Configure:** in the Generation panel, the user picks a category (dropdown), the output kind, a **model** (from the fal.ai catalog in `config/providers_config.ts`, filtered by output kind), and an optional chat message.
+3. **Submit:** the client sends `POST /api/generate` with `{ projectId, categoryId, outputKind, modelId, inputAssetIds, chatMessage }`.
 4. **Build prompt:** `PromptBuilder` (a pure function) loads the inputs and the category's `aiDescription` and applies templates from `config/generation_config.ts`. It returns a provider-neutral `GenerationRequest` (text prompt + reference media list).
-5. **Execute:** `GenerationService` picks a `GenerationProvider` adapter (from project, app, or config defaults) and `JobRunner` runs it asynchronously.
+5. **Execute:** `GenerationService` resolves the model to its provider adapter (the **fal.ai** adapter in V1, which uses the fal queue API), and `JobRunner` runs it asynchronously.
 6. **Report:** job status goes to the client by polling or SSE (`/api/jobs/:id`).
 7. **Store:** outputs are uploaded via `StorageService` and saved as new Assets whose `lineage` links them to the job and its inputs.
 
@@ -141,10 +149,11 @@ interface GenerationProvider {
 
 | Variable | Purpose |
 |---|---|
-| `DATABASE_URL` | Postgres connection string (Phase 7) |
-| `STORAGE_*` | Object storage endpoint, bucket, credentials |
-| `<PROVIDER>_API_KEY` | One per AI provider integrated (Phase 6) |
+| `DATABASE_URL` | Neon Postgres connection string (Phase 7) |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | Cloudflare R2 storage (Phase 7) |
+| `FAL_KEY` | fal.ai API key (Phase 6) |
 
 ## 12. Change Log
 
 - 2026-11-28: Initial planned architecture written (no code yet).
+- 2026-11-28: Lead decisions recorded: fal.ai, single-user, Vercel + Neon + R2, dockview, video loops in V1 with other animation types marked Coming Soon, and the Character/Item/Object/Setting categories.

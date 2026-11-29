@@ -21,9 +21,11 @@ Build the first working version (V1) of GameCreationSuite: a web app with
 | Docking panels | **dockview** (React) | Adobe-like docking, tabs, splits, floating groups, and `toJSON()`/`fromJSON()` layout serialization, which gives us presets almost for free |
 | Client state | **Zustand** | Small, typed stores for UI state, selection state, and the active project |
 | Data validation | **Zod** | Shared schemas for API input/output and persisted layouts |
-| Database | **PostgreSQL + Prisma** | Projects, assets, categories, layout presets, generation jobs |
-| File storage | **S3-compatible object storage** (local: MinIO or the filesystem behind a storage interface) | Reference images/videos and generated outputs |
-| AI providers | **Provider adapter interface** (first adapter chosen in Phase 6) | Keeps the pipeline provider-agnostic; image, video, and text providers can be swapped |
+| Hosting | **Vercel** | Native Next.js hosting |
+| Database | **PostgreSQL (Neon) + Prisma** | Projects, assets, categories, layout presets, generation jobs. Neon is serverless Postgres that works well with Vercel |
+| File storage | **Cloudflare R2** (S3-compatible; local dev uses the filesystem behind the same `StorageService` interface) | Reference images/videos and generated outputs. No download (egress) fees |
+| AI providers | **fal.ai** first, behind a provider adapter interface | fal.ai hosts many image and video models, so users can **choose a model** per generation. More providers can be added later as adapters |
+| Accounts | **Single-user in V1** | No login. The data model leaves room to add accounts later |
 | Testing | **Vitest** (unit) + **Playwright** (e2e) | |
 | Lint/format | ESLint + Prettier | |
 
@@ -46,7 +48,7 @@ Each phase ends with a working, runnable app, updated docs, and a short check-in
 - Folder layout per `App Software Architecture.md` (`src/app`, `src/components`, `src/features/*`, `src/lib`, `src/server`, `config/`).
 - Set up a `@config/*` path alias.
 - Fill the existing empty config files: `site_metadata.ts` (app name, title, description) and `ui_config.ts`. Leave `external_links.ts` empty until a link is needed.
-- Create `.env.example` with `DATABASE_URL` and storage placeholders.
+- Create `.env.example` with placeholders for `DATABASE_URL` (Neon), the R2 storage values, and `FAL_KEY`.
 - Add Vitest and Playwright with one smoke test each.
 
 **Done when:** `npm run dev` serves a blank app shell, and lint and tests pass.
@@ -86,12 +88,17 @@ Each phase ends with a working, runnable app, updated docs, and a short check-in
 ### Phase 4 — App Settings Section
 - `/settings` (app-wide, not per-project): Appearance (theme, accent intensity, UI density), Workspace (default preset, manage presets), AI Providers (enter keys and choose default models; keys are stored server-side only, see §6), Storage/usage, and About.
 - Settings schema and defaults live in `config/app_settings_config.ts`.
+- **AI Providers** section in V1: shows whether fal.ai is connected (via a server-side `FAL_KEY` check) and lets the user choose default models for each output type (image, video loop).
 
 **Done when:** every setting saves, and appearance settings apply right away.
 
 ### Phase 5 — Asset Library, Categories & Reference Board
 - **Asset model:** id, projectId, name, category, tags[], kind (`text` | `image` | `video` | `animation`), content/file reference, source (`uploaded` | `generated`), lineage (which inputs produced it), and timestamps.
-- **Categories:** built-in categories (Character, Item, Setting/Environment, Creature, Vehicle, UI Element, Prop, Effect/VFX, …), each with a **description written for AI** that tells the model what the category means and how to treat it. The descriptions live in `config/asset_categories_config.ts`. Projects can add custom categories and override descriptions.
+- **Categories:** four built-in categories, each with a **description written for AI** that tells the model what the category means and how to treat it. The descriptions live in `config/asset_categories_config.ts`. Projects can add custom categories and override descriptions.
+  - **Character**: the player, NPCs, and enemies.
+  - **Item**: game assets that a player may collect, hold, and wear.
+  - **Object**: game assets that exist in the game world.
+  - **Setting**: areas within games or whole game worlds. Settings guide the creation of individual assets (e.g., a selected Setting gives context for a Character generation), and they are sometimes used as backdrops or backgrounds.
 - **Reference Board panel:** add text snippets (paragraphs), upload images and videos, tag them, and tick a checkbox on any item to include it in the next generation. A selection summary shows, for example, "3 text · 3 images selected", with Clear and Select-all actions.
 - **Asset Library panel:** filter by category, tag, kind, and source. Thumbnails and a detail view come from the Inspector and Preview panels.
 - File uploads go through a `StorageService` interface: local filesystem in dev, S3-compatible later.
@@ -100,17 +107,20 @@ Each phase ends with a working, runnable app, updated docs, and a short check-in
 
 ### Phase 6 — Asset Generation Pipeline
 - **Prompt Builder** (server-side, pure function, unit tested): turns `{ category, categoryDescription, selectedTexts[], selectedImages[], selectedVideos[], chatMessage, projectContext }` into a provider-neutral `GenerationRequest`. Prompt templates live in `config/generation_config.ts`.
-- **Provider adapters:** a `GenerationProvider` interface with `generateImage`, `generateVideo`, and (optionally) `generateText`, which handle reference images and return job handles. One image provider is built first. Video and animation follow once the image flow is stable. Provider/model IDs are kept in config, and API keys are kept in `.env`.
+- **Provider adapters:** a `GenerationProvider` interface that handles reference images and returns job handles. The first adapter is **fal.ai** (using its queue API). Images come first. Short video loops follow once the image flow is stable. The fal.ai model catalog is kept in `config/providers_config.ts` (model ID, label, supported output types, whether it accepts reference images). `FAL_KEY` is kept in `.env`.
+- **Model picker:** the Generation panel has a model dropdown, filtered by the chosen output type. Its default comes from project settings, then app settings, then config.
+- **Output types:** Image and **Video loop** work in V1. **Sprite sheet**, **skeletal/rig animation**, and other animation formats appear in the output-type dropdown, disabled and marked **"Coming Soon"**. The list of output types and their availability flags lives in `config/generation_config.ts`.
 - **Generation jobs:** `POST /api/generate` creates a job → the server calls the provider → status is reported by polling or SSE (queued → running → succeeded/failed) → the output is stored as a new Asset with lineage pointing to its inputs.
-- **Generation panel UI:** chat-style thread (your prompt + results), category dropdown, output type (image/video/animation), the selection summary from the Reference Board, a Generate button, a progress state, and actions on results (Save to library, Use as reference, Regenerate, Discard).
+- **Generation panel UI:** chat-style thread (your prompt + results), category dropdown, output type (Image, Video loop, Coming Soon types), model picker, the selection summary from the Reference Board, a Generate button, a progress state, and actions on results (Save to library, Use as reference, Regenerate, Discard).
 - **Consistency aids for characters:** "pin" canonical reference images for an asset so they are auto-selected whenever that asset is regenerated, and keep the category plus the asset's description in every prompt.
 
 **Done when:** the example from the App Description works end to end. With 10 paragraphs and 10 images on the board, the user ticks 3 of each, picks "Item", clicks Generate, and gets a saved Item asset whose lineage lists the 6 inputs.
 
-### Phase 7 — Persistence, Backend Hardening & Accounts
-- Move the repositories from localStorage to PostgreSQL via Prisma (Projects, Assets, Categories, LayoutPresets, GenerationJobs, AppSettings).
-- Use S3-compatible storage for files, with signed upload and download URLs.
-- Add auth (single-user dev mode first; account system to be decided with the lead).
+### Phase 7 — Persistence, Backend Hardening & Deployment
+- Move the repositories from localStorage to Neon Postgres via Prisma (Projects, Assets, Categories, LayoutPresets, GenerationJobs, AppSettings).
+- Use Cloudflare R2 for files, with signed upload and download URLs.
+- Deploy to Vercel (preview and production environments).
+- Stay single-user (no login). Multi-user accounts are out of scope for V1. The schema keeps an `ownerId`-ready shape so they can be added later.
 - Add rate limiting and cost guards on generation endpoints. Never send provider keys to the client.
 
 **Done when:** data survives a server restart and stays the same across browsers for the same user.
@@ -142,15 +152,15 @@ Each phase ends with a working, runnable app, updated docs, and a short check-in
 - Uploaded files are checked for type and size (limits in config).
 - Generation endpoints are rate-limited and capped per project/user to prevent runaway costs.
 
-## 7. Open Questions for the Lead
+## 7. Decisions (answered by the lead, 2026-11-28)
 
-1. **AI providers:** which image and video generation providers/models should we integrate first?
-2. **Accounts:** single-user/local for V1, or multi-user with auth from the start? Any Web3 wallet login intended?
-3. **Hosting:** Vercel + managed Postgres + S3/R2, or self-hosted?
-4. **Animation:** does "animation" mean sprite sheets, short video loops, or skeletal/rig data? This affects the asset model.
-5. **Is the docking library acceptable?** dockview is recommended; the alternatives are FlexLayout or react-mosaic.
-6. **Built-in category list:** confirm or edit the starter categories in Phase 5.
+1. **AI provider:** fal.ai first, because users should be able to choose from many models. More providers can be added later.
+2. **Accounts:** single-user V1, with no login.
+3. **Hosting:** Vercel + Neon (Postgres) + Cloudflare R2 (files).
+4. **Animation:** every animation type is an option in the app. V1 ships **short video loops**. Sprite sheets, skeletal/rig data, and others are shown as **"Coming Soon"**.
+5. **Docking library:** dockview.
+6. **Built-in categories:** Character, Item, Object, and Setting (definitions in Phase 5).
 
 ## 8. Immediate Next Step
 
-Once the lead approves this plan and answers or defers the open questions, start **Phase 0 — Project Scaffold**.
+Start **Phase 0 — Project Scaffold** once the lead approves this plan.

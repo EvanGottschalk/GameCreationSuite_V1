@@ -52,7 +52,7 @@ NavRail
  └─ Settings ───────────► /settings  (App-wide)
                             ├─ Appearance (theme, accent intensity, density)
                             ├─ Workspace (default preset, manage saved presets)
-                            ├─ AI Providers (keys, default models)
+                            ├─ AI Providers (fal.ai connection status, default model per output type)
                             ├─ Storage & Usage
                             └─ About
 ```
@@ -66,7 +66,7 @@ Panels are registered in `panelRegistry`, and their metadata is in `config/panel
 | Panel | Purpose | Reads | Writes |
 |---|---|---|---|
 | **Reference Board** | Text snippets + uploaded images/videos, each with a **selection checkbox** and tags | assets (project) | `selectionStore`, assets (add/edit/tag) |
-| **Generation** | Chat thread, **category dropdown**, output type, selection summary, **Generate** button, job progress, result actions | `selectionStore`, categories, `generationStore` | jobs, new assets |
+| **Generation** | Chat thread, **category dropdown** (Character / Item / Object / Setting + custom), **output type** (Image, Video loop; Sprite sheet, Rig animation shown disabled as "Coming Soon"), **model picker** (fal.ai models filtered by output type), selection summary, **Generate** button, job progress, result actions | `selectionStore`, categories, `generationStore` | jobs, new assets |
 | **Asset Library** | All project assets, filterable by category/tag/kind/source | assets | selected asset (for Preview/Inspector) |
 | **Preview** | Large view of the selected or newly generated asset | selected asset | — |
 | **Inspector** | Metadata, tags, category, lineage, pinned references of the selected asset | selected asset | asset metadata |
@@ -109,3 +109,4 @@ Desktop-first. Below a breakpoint (value in config), the dock area collapses int
 ## 7. Change Log
 
 - 2026-11-28: Initial planned UI map written (no UI built yet).
+- 2026-11-28: Added the model picker, the Coming Soon output types, and the final category list.
