@@ -3,7 +3,7 @@
 **Status:** Proposed — awaiting lead approval
 **Created:** 2026-11-28
 **Source of requirements:** `docs/dev_notes/App Initial Description.md` (items 1–3. Item 4 is deferred to after V1; see §9)
-**Updated:** 2026-11-28. Added item 3 (Full Mobile Native and Web App Functionality) as Phases 7–8. Recorded item 4 (Costs & Revenue) as post-V1 work. Recorded the game type (2D/3D per project) and AI gameplay coding (Claude, after V1) decisions.
+**Updated:** 2026-11-28. Added item 3 (Full Mobile Native and Web App Functionality) as Phases 7–8. Recorded item 4 (Costs & Revenue) as post-V1 work. Recorded the game type (2D/3D per project) and AI gameplay coding (Claude, after V1) decisions. Added promotional materials (ads, commercials) to the Asset Generation Pipeline as Phase 6b.
 
 ---
 
@@ -11,7 +11,7 @@
 
 Build the first working version (V1) of GameCreationSuite: a web app with
 1. An Adobe-style **customizable UI**: a left nav column (Workspace, Projects, Settings), and a Workspace made of resizable, rearrangeable, dockable panels whose layouts can be saved as presets. Light and dark mode, clean/sleek/futuristic look, green + purple accents.
-2. An **Asset Generation Pipeline**: users collect text snippets and reference images/videos in a project, tick checkboxes to pick which ones feed a generation, pick an asset category (Item, Character, Setting, …) from a dropdown, and click **Generate**. The pipeline assembles the selected items plus the category's description into a prompt for a generative AI provider, then saves the result back into the project as a new asset.
+2. An **Asset Generation Pipeline**: users collect text snippets and reference images/videos in a project, tick checkboxes to pick which ones feed a generation, pick an asset category (Item, Character, Setting, …) from a dropdown, and click **Generate**. The pipeline assembles the selected items plus the category's description into a prompt for a generative AI provider, then saves the result back into the project as a new asset. The same pipeline also makes **promotional materials**, such as ads and commercials, which can combine text, images, and video. These reuse the game's own assets as references, so the marketing matches the game.
 3. **Full mobile native and web app functionality for the games users make:** every game is responsive on desktop and mobile, with separate UI customizations for each. When creating a game, the user chooses **Mobile First** or **Web First**. Mobile-first games are built so they can be installed on iPhone and Android and submitted to the App Store and Google Play. For every game, the suite shows a **mobile version on an on-screen smartphone** and a **desktop version in an on-screen desktop window**.
 
 ## 2. Proposed Tech Stack
@@ -27,6 +27,7 @@ Build the first working version (V1) of GameCreationSuite: a web app with
 | Database | **PostgreSQL (Neon) + Prisma** | Projects, assets, categories, layout presets, generation jobs. Neon is serverless Postgres that works well with Vercel |
 | File storage | **Cloudflare R2** (S3-compatible; local dev uses the filesystem behind the same `StorageService` interface) | Reference images/videos and generated outputs. No download (egress) fees |
 | AI providers | **fal.ai** first, behind a provider adapter interface | fal.ai hosts many image and video models, so users can **choose a model** per generation. More providers can be added later as adapters |
+| Text generation (promo copy) | **Claude API** (confirmed) | Ads need written copy (headlines, taglines, scripts, store descriptions). This is the same provider already chosen for AI gameplay coding |
 | Accounts | **Single-user in V1** | No login. The data model leaves room to add accounts later |
 | Game runtime (games users make) | **HTML5/web game templates**, one per game type: **2D → Phaser** (V1), **3D → Three.js or Babylon.js** (after V1; shown as "Coming Soon") | One web codebase runs in the desktop window preview, the smartphone preview, browsers, and inside native wrappers |
 | Native mobile packaging | **Capacitor** | Wraps a web game into real iOS and Android projects that can be installed and submitted to the stores, with no second codebase |
@@ -100,14 +101,14 @@ Each phase ends with a working, runnable app, updated docs, and a short check-in
 **Done when:** every setting saves, and appearance settings apply right away.
 
 ### Phase 5 — Asset Library, Categories & Reference Board
-- **Asset model:** id, projectId, name, category, tags[], kind (`text` | `image` | `video` | `animation`), content/file reference, source (`uploaded` | `generated`), lineage (which inputs produced it), and timestamps.
+- **Asset model:** id, projectId, name, **purpose** (`game` | `promo`), category (for game assets) or promoType (for promo assets), tags[], kind (`text` | `image` | `video` | `animation`), content/file reference, source (`uploaded` | `generated`), lineage (which inputs produced it), and timestamps.
 - **Categories:** four built-in categories, each with a **description written for AI** that tells the model what the category means and how to treat it. The descriptions live in `config/asset_categories_config.ts`. Projects can add custom categories and override descriptions.
   - **Character**: the player, NPCs, and enemies.
   - **Item**: game assets that a player may collect, hold, and wear.
   - **Object**: game assets that exist in the game world.
   - **Setting**: areas within games or whole game worlds. Settings guide the creation of individual assets (e.g., a selected Setting gives context for a Character generation), and they are sometimes used as backdrops or backgrounds.
 - **Reference Board panel:** add text snippets (paragraphs), upload images and videos, tag them, and tick a checkbox on any item to include it in the next generation. A selection summary shows, for example, "3 text · 3 images selected", with Clear and Select-all actions.
-- **Asset Library panel:** filter by category, tag, kind, and source. Thumbnails and a detail view come from the Inspector and Preview panels.
+- **Asset Library panel:** filter by purpose (Game / Promotional), category, tag, kind, and source. Thumbnails and a detail view come from the Inspector and Preview panels.
 - File uploads go through a `StorageService` interface: local filesystem in dev, S3-compatible later.
 
 **Done when:** a project holds tagged text, image, and video items, and their selection state drives the Generation panel.
@@ -122,6 +123,27 @@ Each phase ends with a working, runnable app, updated docs, and a short check-in
 - **Consistency aids for characters:** "pin" canonical reference images for an asset so they are auto-selected whenever that asset is regenerated, and keep the category plus the asset's description in every prompt.
 
 **Done when:** the example from the App Initial Description works end to end. With 10 paragraphs and 10 images on the board, the user ticks 3 of each, picks "Item", clicks Generate, and gets a saved Item asset whose lineage lists the 6 inputs.
+
+### Phase 6b — Promotional Materials (item 2)
+Promo materials use the same pipeline (selection checkboxes, chat, model picker, jobs, lineage), with a different set of types and descriptions.
+- **Purpose toggle** in the Generation panel: **Game Asset** | **Promotional**. Game Asset shows the category dropdown (Character/Item/Object/Setting). Promotional replaces it with a **Promo Type** dropdown, plus **format/aspect-ratio** and **platform** pickers.
+- **Promo types**, each with a description written for AI (in `config/promo_config.ts`, same pattern as categories):
+  - **Image Ad**: a static ad (social feed, banner, display).
+  - **Commercial / Trailer**: a short video ad.
+  - **Social Post**: an image or short video plus caption for social channels.
+  - **Store Listing Art**: App Store / Google Play screenshots, feature graphic, promo banner.
+  - **Key Art / Poster**: the game's hero image.
+  - **Ad Copy**: text only (headlines, taglines, captions, store description, commercial script).
+- **Format presets** (in config): 1:1, 4:5, 9:16 (stories/reels/shorts), 16:9 (YouTube/web), and the required store sizes. Each preset sets the generation aspect ratio and the output size.
+- **Consistency with the game:** the user ticks the game's own Characters, Settings, Items, and Objects on the Reference Board, so promos show what the game actually looks like. Prompts also include the project's name, description, and Platform Focus (e.g., a Mobile First game defaults to vertical formats and "download on iOS/Android" calls to action).
+- **Text in promos:**
+  - **Ad Copy** generates text with the Claude API through a text provider adapter. `ANTHROPIC_API_KEY` is added to `.env.example` in this phase.
+  - **Ad Composer** (simple, in the Preview panel): put generated or typed headline, tagline, and call-to-action text over a generated image using layout templates (config), then export as PNG/JPG. This keeps text sharp, because AI image models often render text poorly.
+- **Commercials in V1:** single-shot video ads generated from references, in vertical or horizontal formats. **Multi-scene trailers** (stitching several clips with text cards and music) appear as **"Coming Soon"**.
+- **Store Listing Art** feeds the Phase 8 store-readiness checklist (screenshots and feature graphics).
+- New built-in layout preset **"Promote"**: Reference Board, Generation (Promotional mode), Preview with the Ad Composer.
+
+**Done when:** a user ticks a Character and a Setting, chooses Promotional → Image Ad → 9:16, generates an image, adds a generated headline and call to action in the Ad Composer, and exports it. A single-shot video commercial can also be generated from the same references, and both are saved as Promotional assets with lineage.
 
 ### Phase 7 — Game Build & Device Preview (item 3)
 - **Game template:** each project gets a starter HTML5 game build from the template for its `gameType`. V1 includes only the **2D Phaser template**. A template-registry interface lets a 3D template be added later without touching the preview or export code. The build is a static web bundle served at `/play/<projectId>`. It loads the project's assets from a generated **asset manifest** (`/play/<projectId>/manifest.json`), so generated Characters, Items, Objects, and Settings appear in the running game.
@@ -138,7 +160,7 @@ Each phase ends with a working, runnable app, updated docs, and a short check-in
 - **Export panel / Project Settings → Platforms:** set the app name, bundle ID (iOS) / application ID (Android), version, app icon, and splash screen (both can be generated with the asset pipeline), orientation, and target platforms. Mobile First projects enable iOS and Android by default. Web First projects enable Web/PWA by default and can still turn on iOS and Android.
 - **Web export:** a static bundle plus PWA manifest and service worker, downloadable as a .zip and deployable.
 - **Native export:** generate a **Capacitor** project (iOS + Android) around the game bundle, downloadable as a .zip that opens in Xcode and Android Studio.
-- **Store-readiness checklist:** icon sizes, splash screens, privacy policy URL, required permission descriptions, version/build numbers, and screenshots (captured from the Device Preview). Shown per platform with pass/fail status.
+- **Store-readiness checklist:** icon sizes, splash screens, privacy policy URL, required permission descriptions, version/build numbers, and screenshots and feature graphics (captured from the Device Preview or generated as Store Listing Art in Phase 6b). Shown per platform with pass/fail status.
 - **Not in V1:** fully automated cloud builds and store submission (signing, uploading to App Store Connect / Google Play Console). These are noted as a follow-up step, because iOS builds need macOS and Apple developer credentials.
 
 **Done when:** a Mobile First project exports a Capacitor project that builds and runs on an iOS simulator and an Android emulator, and a Web First project exports an installable PWA.
@@ -156,7 +178,7 @@ Each phase ends with a working, runnable app, updated docs, and a short check-in
 - Responsive behavior. Desktop-first, because a docking UI isn't practical on phones. Small screens fall back to a single-panel tabbed view.
 - Accessibility: keyboard navigation of panels and nav, focus states, contrast checks in both themes.
 - Empty states, loading skeletons, error toasts, and undo for destructive actions.
-- Playwright e2e for the core flows: create project (Mobile First and Web First) → add references → generate → save → see it in the Device Preview (phone + desktop); save/load layout presets; web and native export.
+- Playwright e2e for the core flows: create project (Mobile First and Web First) → add references → generate → save → see it in the Device Preview (phone + desktop); generate an image ad with the Ad Composer and a video commercial; save/load layout presets; web and native export.
 
 ## 5. Config Files to Be Added
 
@@ -168,7 +190,8 @@ Each phase ends with a working, runnable app, updated docs, and a short check-in
 | `config/panel_config.ts` | Panel type metadata and built-in layout presets |
 | `config/routes_config.ts` | Route paths and nav ordering |
 | `config/asset_categories_config.ts` | Built-in categories + AI-facing descriptions |
-| `config/generation_config.ts` | Prompt templates, output types, limits, polling intervals |
+| `config/generation_config.ts` | Prompt templates, output types, purposes (Game / Promotional), limits, polling intervals |
+| `config/promo_config.ts` | Promo types + AI-facing descriptions, format/aspect-ratio presets, store asset sizes, Ad Composer layout templates, call-to-action strings |
 | `config/providers_config.ts` | Provider IDs, model IDs, endpoint base URLs |
 | `config/app_settings_config.ts` | App settings schema defaults |
 | `config/game_platform_config.ts` | Game Type options (2D / 3D Coming Soon) + template mapping, Platform Focus options + labels, mobile/desktop UI profile defaults, device preview presets (phone sizes, desktop resolutions), export targets, store-readiness checklist items |
@@ -193,6 +216,8 @@ Each phase ends with a working, runnable app, updated docs, and a short check-in
 
 8. **Game type / engine:** the user picks **2D or 3D per project**. V1 ships 2D (Phaser). 3D (Three.js/Babylon.js) is marked "Coming Soon".
 9. **Gameplay authoring:** **AI-generated code + chat**, using the **Claude API**. Scheduled **right after V1** (see §9). V1 ends with the starter template showing the project's assets.
+10. **Promotional materials** (App Initial Description item 2, added 2026-11-28): a core part of the pipeline, so it is in V1 as Phase 6b.
+11. **Text provider for promo copy:** **Claude API in V1**. `ANTHROPIC_API_KEY` is added to `.env.example` in Phase 6b, and the same setup is reused for AI gameplay coding after V1.
 
 ## 8. Immediate Next Step
 
@@ -200,8 +225,10 @@ Start **Phase 0 — Project Scaffold** once the lead approves this plan.
 
 ## 9. After V1 (Deferred)
 
-- **AI Gameplay Coding** (lead decision 2026-11-28): users describe mechanics, rules, levels, and controls in a chat, and **Claude** (Anthropic API) writes and edits the game's code. The code is shown in a new **Code** panel and runs live in the Device Preview. This gets its own numbered plan. It will need an `ANTHROPIC_API_KEY` in `.env`, which gets added to `.env.example` when that plan starts. Groundwork in V1: the game template keeps gameplay code in a clearly separated module that the template registry can rebuild, so AI-written code can be dropped in later.
+- **AI Gameplay Coding** (lead decision 2026-11-28): users describe mechanics, rules, levels, and controls in a chat, and **Claude** (Anthropic API) writes and edits the game's code. The code is shown in a new **Code** panel and runs live in the Device Preview. This gets its own numbered plan. It will need an `ANTHROPIC_API_KEY` in `.env`. That key is already added in Phase 6b for promo copy. Groundwork in V1: the game template keeps gameplay code in a clearly separated module that the template registry can rebuild, so AI-written code can be dropped in later.
 - **3D game template** (Three.js or Babylon.js), shown as "Coming Soon" in V1.
+- **Multi-scene trailers / commercial editor:** stitch several generated clips with text cards, transitions, voiceover, and music. Shown as "Coming Soon" in V1.
+- **Ad campaign links** to Costs & Revenue: ad spend and the user acquisition each promo brings in.
 - **Costs & Revenue section** (App Initial Description item 4): a new left-nav section with tables and graphs of what we spend making each game (e.g., AI generation costs from fal.ai jobs, hosting, store fees) and what we earn. It also includes projection tools for user acquisition, activity, in-app purchases, and similar rates. **This waits until V1 is complete** and gets its own numbered plan. Groundwork in V1: generation jobs already record provider, model, and timestamps. We will also save each job's **cost** when fal.ai returns it, so spending history is ready when this section is built.
 - Automated cloud builds and store submission for iOS and Android.
 - Additional animation output types (sprite sheets, rig animation) that are marked "Coming Soon" in V1.

@@ -1,6 +1,6 @@
 # Feature: Asset Generation Pipeline
 
-**Status:** Planned (V1, Plan 1 Phases 5–6)
+**Status:** Planned (V1, Plan 1 Phases 5, 6, 6b)
 **Source:** `App Initial Description.md` item 2
 
 ## Summary
@@ -18,6 +18,9 @@ Generates game assets (images, video loops, and other animation types later) wit
 - **Item**: assets a player may collect, hold, and wear.
 - **Object**: assets that exist in the game world.
 - **Setting**: areas or whole game worlds. Settings guide the creation of other assets and are sometimes used as backdrops.
+
+## Promotional Materials
+The pipeline also makes promotional materials (ads, commercials, store art, ad copy) using a **Promotional** purpose toggle in the Generation panel. See `Features/Promotional Materials.md`.
 
 ## Consistency Aids
 - Pin canonical reference images to an asset so they are auto-selected whenever it is regenerated.

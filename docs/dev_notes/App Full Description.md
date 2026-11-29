@@ -12,7 +12,7 @@ Related docs: `App Software Architecture.md` (how it's built), `App UI Architect
 GameCreationSuite is a web application for making video games. It brings together three things that are usually scattered across separate tools:
 
 1. A **professional, customizable workspace** that works like Adobe's creative apps: dockable, resizable panels and saved layouts.
-2. An **AI asset generation pipeline** that keeps game assets consistent by building prompts from the exact text and reference media the user selects, plus built-in context about what kind of asset is being made.
+2. An **AI asset generation pipeline** that keeps game assets consistent by building prompts from the exact text and reference media the user selects, plus built-in context about what kind of asset is being made. The same pipeline makes **promotional materials** (ads, commercials, store art, ad copy) that match the game.
 3. **Multi-platform output**: every game is responsive on desktop and mobile, can be previewed on an on-screen phone and an on-screen desktop window, and mobile-first games can be packaged for the App Store and Google Play.
 
 **Who it's for:** game creators, from solo indie devs to small teams, who want to go from concept to playable, publishable game, with AI doing much of the asset work.
@@ -36,7 +36,7 @@ The Workspace also gets a **Code** panel after V1, for AI gameplay coding.
 
 ### 3.1 Customizable UI
 - The Workspace is made of panels that can be resized, rearranged, docked as tabs, split, floated, closed, and reopened.
-- Layouts can be saved as **presets**. Built-in presets: Generate, Review, Minimal, Playtest. Users can save, rename, delete, and set a default preset.
+- Layouts can be saved as **presets**. Built-in presets: Generate, Review, Minimal, Playtest, Promote. Users can save, rename, delete, and set a default preset.
 - Workspace panels: Reference Board, Generation, Asset Library, Preview, Inspector, Category Guide, Device Preview.
 - **Projects** shows each project's name, cover, tags, Platform Focus, asset counts, and last-updated date, along with actions to create, edit, duplicate, archive, and delete.
 - **Project settings** are nested inside each project: general info, categories, generation defaults, platforms, and export.
@@ -58,8 +58,15 @@ Details: `Features/Customizable UI.md`
 - **Model choice:** generation runs through **fal.ai**, so users can pick from many image and video models. More providers can be added later.
 - **Output types:** Image and Video loop are available in V1. Sprite sheets, skeletal/rig animation, and other animation formats appear in the app as **Coming Soon**.
 - **Lineage and pinning:** every generated asset records which inputs produced it. Canonical reference images can be pinned to an asset so they are always included when it is regenerated.
+- **Promotional materials** (a core part of the pipeline, in V1): switch the Generation panel to **Promotional** to make ads and commercials that can include text, images, and video.
+  - **Promo types**, each with an AI-facing description: Image Ad, Commercial / Trailer, Social Post, Store Listing Art, Key Art / Poster, Ad Copy.
+  - **Formats:** 1:1, 4:5, 9:16, 16:9, and app store sizes.
+  - **On-brand by design:** tick the game's own Characters, Settings, Items, and Objects as references, so promos show what the game really looks like.
+  - **Ad Composer:** adds sharp headline, tagline, and call-to-action text over a generated image.
+  - V1 commercials are single-shot videos. Multi-scene trailers are marked **Coming Soon**.
+  - Store Listing Art feeds the app store export checklist.
 
-Details: `Features/Asset Generation Pipeline.md`
+Details: `Features/Asset Generation Pipeline.md`, `Features/Promotional Materials.md`
 
 ### 3.3 Full Mobile Native and Web App Functionality
 - Every game made in the suite is fully functional and responsive on **desktop and mobile**, with separate UI customizations for each (mobile and desktop UI profiles).
@@ -100,6 +107,8 @@ Details: `Features/Costs & Revenue.md`
 | Costs & Revenue | Deferred to after V1 | 2026-11-28 |
 | Game type / engine | 2D or 3D chosen per project; 2D (Phaser) in V1, 3D Coming Soon | 2026-11-28 |
 | Gameplay authoring | AI-generated code + chat with Claude; right after V1 | 2026-11-28 |
+| Promotional materials | Part of the pipeline in V1 (ads, single-shot commercials, store art, ad copy, Ad Composer); multi-scene trailers Coming Soon | 2026-11-28 |
+| Text provider (promo copy) | Claude API in V1 | 2026-11-28 |
 
 ## 5. Open Product Questions
 

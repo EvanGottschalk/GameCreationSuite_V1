@@ -9,6 +9,7 @@ A new left-nav section with tables and graphs of how much we spend making each g
 ## Intended Scope
 - **Costs:** AI generation spending (per job, model, project, and over time), hosting/storage, store/developer fees, and manual entries.
 - **Revenue:** earnings per game (e.g., in-app purchases, sales, ads), tracked over time.
+- **Marketing:** ad spend per promo/campaign, and the user acquisition linked to promotional materials made in the suite.
 - **Projections:** what-if models driven by user acquisition rates, user activity/retention, in-app purchase rates and amounts, and similar inputs.
 
 ## Groundwork Laid in V1

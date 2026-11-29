@@ -17,7 +17,7 @@ Users build a game's mechanics, rules, levels, and controls by describing them i
 - Games load assets from the `manifest.json` list, which gives the AI a stable way to refer to them.
 
 ## Implementation Notes (to confirm in its plan)
-- Calls to the Claude API happen server-side. `ANTHROPIC_API_KEY` goes in `.env` and is added to `.env.example` when this work starts.
+- Calls to the Claude API happen server-side. `ANTHROPIC_API_KEY` is already set up in V1 for promo ad copy (Phase 6b) and is reused here.
 - Model IDs live in `config/providers_config.ts`.
 - Generated code runs only inside the sandboxed preview iframe.
 - Token costs are recorded for the Costs & Revenue section.

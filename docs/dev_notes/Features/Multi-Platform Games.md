@@ -16,7 +16,7 @@ Every game made with the suite works fully on desktop and mobile, with a UI tune
 - **Export** (Project Settings → Export):
   - Web: static bundle + PWA (installable) → .zip
   - iOS / Android: Capacitor project → .zip that opens in Xcode / Android Studio
-  - Store-readiness checklist: icons, splash, privacy policy URL, permissions, version numbers, screenshots.
+  - Store-readiness checklist: icons, splash, privacy policy URL, permissions, version numbers, screenshots, and feature graphics (from the Device Preview or generated as Store Listing Art; see `Features/Promotional Materials.md`).
 - **After V1:** automated signing, cloud builds, and submission to App Store Connect / Google Play Console.
 
 ## Implementation Notes

@@ -84,10 +84,10 @@ Every literal value lives in `config/*.ts` and is imported through the `@config/
 | Entity | Key fields |
 |---|---|
 | **Project** | id, name, description, coverAssetId, tags[], **gameType** (`2d`\|`3d`; `3d` is Coming Soon), **platformFocus** (`mobile_first`\|`web_first`), **uiProfiles** { mobile, desktop } (per-project overrides of the defaults in `config/game_platform_config.ts`), **platforms** { appName, bundleId, applicationId, version, iconAssetId, splashAssetId, orientation, targets[] (`web`\|`ios`\|`android`) }, settings (defaultCategory, providerOverrides, customCategories[]), createdAt, updatedAt, archived |
-| **Asset** | id, projectId, name, kind (`text`\|`image`\|`video`\|`video_loop`; later `sprite_sheet`, `rig_animation`), categoryId, tags[], content (text) or fileKey, thumbnailKey, source (`uploaded`\|`generated`), pinnedReferenceIds[], lineage { jobId, inputAssetIds[] } |
+| **Asset** | id, projectId, name, **purpose** (`game`\|`promo`), kind (`text`\|`image`\|`video`\|`video_loop`; later `sprite_sheet`, `rig_animation`), categoryId (game assets) or **promoTypeId** + **formatId** (promo assets), tags[], content (text) or fileKey, thumbnailKey, source (`uploaded`\|`generated`), pinnedReferenceIds[], lineage { jobId, inputAssetIds[] } |
 | **Category** | id, label, aiDescription, builtIn (bool), projectId (null for built-in) |
 | **LayoutPreset** | id, name, builtIn, dockviewJson, isDefault |
-| **GenerationJob** | id, projectId, categoryId, outputKind, modelId, inputAssetIds[], chatMessage, builtPrompt, provider, model, status (`queued`\|`running`\|`succeeded`\|`failed`), outputAssetIds[], **cost** (when the provider returns it; groundwork for the post-V1 Costs & Revenue section), error, timestamps |
+| **GenerationJob** | id, projectId, purpose, categoryId or promoTypeId + formatId, outputKind, modelId, inputAssetIds[], chatMessage, builtPrompt, provider, model, status (`queued`\|`running`\|`succeeded`\|`failed`), outputAssetIds[], **cost** (when the provider returns it; groundwork for the post-V1 Costs & Revenue section), error, timestamps |
 | **ExportJob** | id, projectId, target (`web`\|`ios`\|`android`), status, artifactKey (.zip in storage), checklistResults, timestamps |
 | **AppSettings** | theme, density, defaultPresetId, defaultModels (per output kind), … |
 
@@ -96,6 +96,8 @@ Every literal value lives in `config/*.ts` and is imported through the `@config/
 - **Item**: assets a player may collect, hold, and wear.
 - **Object**: assets that exist in the game world.
 - **Setting**: areas or whole game worlds. Settings give context when generating other assets, and are sometimes used as backdrops.
+
+**Promo types** (from `config/promo_config.ts`; each has an `aiDescription` like a category): Image Ad, Commercial / Trailer, Social Post, Store Listing Art, Key Art / Poster, Ad Copy. **Format presets**: 1:1, 4:5, 9:16, 16:9, and the store asset sizes.
 
 **Output kinds** (from `config/generation_config.ts`): `image` and `video_loop` are available in V1. `sprite_sheet`, `rig_animation`, and others are listed with `available: false` and show as "Coming Soon".
 
@@ -117,9 +119,9 @@ Data access goes through **repository interfaces** (`ProjectRepository`, `AssetR
 ## 8. Asset Generation Pipeline
 
 1. **Select:** the user ticks text and image/video items on the Reference Board, which updates `selectionStore`.
-2. **Configure:** in the Generation panel, the user picks a category (dropdown), the output kind, a **model** (from the fal.ai catalog in `config/providers_config.ts`, filtered by output kind), and an optional chat message.
-3. **Submit:** the client sends `POST /api/generate` with `{ projectId, categoryId, outputKind, modelId, inputAssetIds, chatMessage }`.
-4. **Build prompt:** `PromptBuilder` (a pure function) loads the inputs and the category's `aiDescription` and applies templates from `config/generation_config.ts`. It returns a provider-neutral `GenerationRequest` (text prompt + reference media list).
+2. **Configure:** in the Generation panel, the user picks a **purpose** (Game Asset | Promotional). Next comes a category (game) or a promo type + format (promo), then the output kind, a **model** (from the fal.ai catalog in `config/providers_config.ts`, filtered by output kind), and an optional chat message.
+3. **Submit:** the client sends `POST /api/generate` with `{ projectId, purpose, categoryId | (promoTypeId, formatId), outputKind, modelId, inputAssetIds, chatMessage }`.
+4. **Build prompt:** `PromptBuilder` (a pure function) loads the inputs and the category's or promo type's `aiDescription`. For promos it also adds project context (name, description, Platform Focus) and the format's aspect ratio. Then it applies templates from `config/generation_config.ts`. It returns a provider-neutral `GenerationRequest` (text prompt + reference media list).
 5. **Execute:** `GenerationService` resolves the model to its provider adapter (the **fal.ai** adapter in V1, which uses the fal queue API), and `JobRunner` runs it asynchronously.
 6. **Report:** job status goes to the client by polling or SSE (`/api/jobs/:id`).
 7. **Store:** outputs are uploaded via `StorageService` and saved as new Assets whose `lineage` links them to the job and its inputs.
@@ -133,6 +135,12 @@ interface GenerationProvider {
   poll(handle: ProviderJobHandle): Promise<ProviderJobResult>;
 }
 ```
+
+### Promotional materials (Phase 6b)
+- Promos use the same pipeline. Only the purpose, the type description, and the format differ.
+- **Ad Copy** (text output) goes to a **text provider adapter**. This is the **Claude API** (confirmed). The adapter uses the same `GenerationProvider` interface with `supports: ['text']`.
+- **Ad Composer** (client-side, canvas): puts headline, tagline, and call-to-action text over a generated image using layout templates from `config/promo_config.ts`. It exports PNG/JPG, and the result is saved as a new promo Asset whose lineage covers the base image and the copy assets.
+- Commercials in V1 are single-shot video generations at the chosen format. Multi-scene trailer assembly comes after V1.
 
 ## 8b. Game Runtime, Device Preview & Export (App Initial Description item 3)
 
@@ -179,11 +187,12 @@ interface GenerationProvider {
 | `DATABASE_URL` | Neon Postgres connection string (Phase 9) |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | Cloudflare R2 storage (Phase 9) |
 | `FAL_KEY` | fal.ai API key (Phase 6) |
-| `ANTHROPIC_API_KEY` | Claude API for AI gameplay coding (after V1; not added to `.env.example` until then) |
+| `ANTHROPIC_API_KEY` | Claude API for promo ad copy (Phase 6b) and AI gameplay coding (after V1). Added to `.env.example` in Phase 6b |
 
 ## 12. Change Log
 
 - 2026-11-28: Initial planned architecture written (no code yet).
 - 2026-11-28: Lead decisions recorded: fal.ai, single-user, Vercel + Neon + R2, dockview, video loops in V1 with other animation types marked Coming Soon, and the Character/Item/Object/Setting categories.
 - 2026-11-28: Added item 3 (multi-platform games): platformFocus, UI profiles, game runtime, Device Preview, and web/Capacitor export. Added job cost tracking as groundwork for item 4 (Costs & Revenue, after V1).
+- 2026-11-28: Added promotional materials: asset `purpose`, promo types/formats, the text provider, and the Ad Composer.
 - 2026-11-28: Added `gameType` (2D/3D) and the template registry. Planned AI gameplay coding with the Claude API for after V1.

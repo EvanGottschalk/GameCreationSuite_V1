@@ -73,9 +73,9 @@ Panels are registered in `panelRegistry`, and their metadata is in `config/panel
 | Panel | Purpose | Reads | Writes |
 |---|---|---|---|
 | **Reference Board** | Text snippets + uploaded images/videos, each with a **selection checkbox** and tags | assets (project) | `selectionStore`, assets (add/edit/tag) |
-| **Generation** | Chat thread, **category dropdown** (Character / Item / Object / Setting + custom), **output type** (Image, Video loop; Sprite sheet, Rig animation shown disabled as "Coming Soon"), **model picker** (fal.ai models filtered by output type), selection summary, **Generate** button, job progress, result actions | `selectionStore`, categories, `generationStore` | jobs, new assets |
-| **Asset Library** | All project assets, filterable by category/tag/kind/source | assets | selected asset (for Preview/Inspector) |
-| **Preview** | Large view of the selected or newly generated asset | selected asset | — |
+| **Generation** | Chat thread, **purpose toggle** (Game Asset \| Promotional), then either the **category dropdown** (Character / Item / Object / Setting + custom) in Game Asset mode, or in Promotional mode the **promo type** (Image Ad, Commercial / Trailer, Social Post, Store Listing Art, Key Art / Poster, Ad Copy; Multi-scene trailer "Coming Soon") plus **format** (1:1, 4:5, 9:16, 16:9, store sizes), **output type** (Image, Video loop; Sprite sheet, Rig animation shown disabled as "Coming Soon"), **model picker** (fal.ai models filtered by output type), selection summary, **Generate** button, job progress, result actions | `selectionStore`, categories, `generationStore` | jobs, new assets |
+| **Asset Library** | All project assets, filterable by purpose (Game / Promotional), category or promo type, tag, kind, and source | assets | selected asset (for Preview/Inspector) |
+| **Preview** | Large view of the selected or newly generated asset. For promo images it opens the **Ad Composer**, which puts headline, tagline, and CTA text over the image using layout templates and exports PNG/JPG | selected asset, Ad Copy assets | new composed promo assets |
 | **Inspector** | Metadata, tags, category, lineage, pinned references of the selected asset | selected asset | asset metadata |
 | **Category Guide** | Lists categories and their AI-facing descriptions; edit project overrides | categories | project categories |
 | **Device Preview** | Runs the game in an **on-screen smartphone** (device picker, rotate, zoom-to-fit, reload) and an **on-screen desktop window** (resolution presets, resizable), side by side or tabbed. The default order follows Platform Focus | project game build, `uiProfiles` | — (screenshots → store-readiness checklist) |
@@ -96,6 +96,9 @@ Category Guide (edit description) ──► used by Generation panel's prompt co
 New/changed Asset ──► game asset manifest rebuilt ──► Device Preview (phone + desktop) reloads
 Project Settings → Platforms (UI profile edits) ──► Device Preview
 Device Preview "Capture screenshot" ──► Project Settings → Export checklist
+Reference Board (tick game Characters/Settings/…) ──► Generation (Promotional) ──► promo Asset
+Promo image + Ad Copy ──► Preview → Ad Composer ──► composed ad (Asset Library, Promotional)
+Store Listing Art ──► Project Settings → Export checklist
 ```
 
 Panels never call each other directly. All connections go through the shared stores (see `App Software Architecture.md` §6).
@@ -107,6 +110,7 @@ Panels never call each other directly. All connections go through the shared sto
   - **Review**: Asset Library (left), Preview (center), Inspector (right)
   - **Minimal**: Generation only
   - **Playtest**: Device Preview (phone + desktop side by side), Asset Library, Inspector
+  - **Promote**: Reference Board, Generation (Promotional mode), Preview with Ad Composer
 - **User presets** are saved from the current layout via the Layout Preset menu. They can be managed there and in Settings → Workspace.
 - The active layout auto-saves and is restored on reload.
 
@@ -127,4 +131,5 @@ Panels never call each other directly. All connections go through the shared sto
 - 2026-11-28: Initial planned UI map written (no UI built yet).
 - 2026-11-28: Added the model picker, the Coming Soon output types, and the final category list.
 - 2026-11-28: Added the Platform Focus choice, the Device Preview panel, the Playtest preset, and Project Settings → Platforms/Export. Noted the post-V1 Costs & Revenue nav item.
+- 2026-11-28: Added Promotional mode to the Generation panel, the Ad Composer, the Promotional filter, and the Promote preset.
 - 2026-11-28: Added the Game Type choice to Create Project. Noted the post-V1 Code panel.
