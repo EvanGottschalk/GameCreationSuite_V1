@@ -20,6 +20,7 @@
 ```
 
 - **NavRail** (left column, always visible, collapsible). Items in order: **Workspace**, **Projects**, **Settings**. A theme toggle (light/dark) sits at the bottom.
+  - *After V1:* a **Costs & Revenue** item (`/costs-revenue`) will be added to the NavRail. It is not built in V1; see Plan 1 §9.
 - `/` redirects to `/workspace`.
 - Visual language: clean, sleek, futuristic. Green and purple accents. Light and dark mode. All tokens are in `config/theme_config.ts`.
 
@@ -37,8 +38,11 @@ NavRail
  │
  ├─ Projects ───────────► /projects
  │                          ├─ Toolbar: Search · Sort · View (grid/list) · "New Project"
- │                          ├─ "New Project" ─► Create Project modal ─► (on create) /workspace?project=<new id>
- │                          └─ Project card/row (name, cover, tags, asset counts, updated date)
+ │                          ├─ "New Project" ─► Create Project modal
+ │                          │     (name, description, **Game Type: 2D | 3D (Coming Soon)**,
+ │                          │      **Platform Focus: Mobile First | Web First** — both required)
+ │                          │     ─► (on create) /workspace?project=<new id>
+ │                          └─ Project card/row (name, cover, tags, Platform Focus badge, asset counts, updated date)
  │                               ├─ "Edit" ────────────► /workspace?project=<id>
  │                               └─ ⋯ menu: Project Settings ─► /projects/<id>/settings
  │                                          Duplicate · Archive · Delete (confirm modal)
@@ -47,6 +51,9 @@ NavRail
  │                          ├─ General (name, description, cover, tags)
  │                          ├─ Categories (custom categories, AI-description overrides)
  │                          ├─ Generation defaults (default category, provider/model overrides)
+ │                          ├─ Platforms (Platform Focus, mobile & desktop UI profiles, app name,
+ │                          │            bundle/application IDs, icon, splash, orientation, targets)
+ │                          ├─ Export (Web/PWA · iOS · Android, store-readiness checklist, download .zip)
  │                          └─ "Open in Workspace" ─► /workspace?project=<id>
  │
  └─ Settings ───────────► /settings  (App-wide)
@@ -71,6 +78,9 @@ Panels are registered in `panelRegistry`, and their metadata is in `config/panel
 | **Preview** | Large view of the selected or newly generated asset | selected asset | — |
 | **Inspector** | Metadata, tags, category, lineage, pinned references of the selected asset | selected asset | asset metadata |
 | **Category Guide** | Lists categories and their AI-facing descriptions; edit project overrides | categories | project categories |
+| **Device Preview** | Runs the game in an **on-screen smartphone** (device picker, rotate, zoom-to-fit, reload) and an **on-screen desktop window** (resolution presets, resizable), side by side or tabbed. The default order follows Platform Focus | project game build, `uiProfiles` | — (screenshots → store-readiness checklist) |
+
+*After V1:* a **Code** panel (AI gameplay coding): a chat with Claude plus a code view, connected to the Device Preview, which reloads whenever the code changes.
 
 ### Panel-to-panel data flow
 
@@ -83,6 +93,9 @@ Generation result actions:
    "Save to library"  ──► Asset Library
 Asset Library / Inspector "Pin as canonical reference" ──► auto-selected on future generations of that asset
 Category Guide (edit description) ──► used by Generation panel's prompt context
+New/changed Asset ──► game asset manifest rebuilt ──► Device Preview (phone + desktop) reloads
+Project Settings → Platforms (UI profile edits) ──► Device Preview
+Device Preview "Capture screenshot" ──► Project Settings → Export checklist
 ```
 
 Panels never call each other directly. All connections go through the shared stores (see `App Software Architecture.md` §6).
@@ -93,6 +106,7 @@ Panels never call each other directly. All connections go through the shared sto
   - **Generate**: Reference Board (left), Generation (center), Preview (right)
   - **Review**: Asset Library (left), Preview (center), Inspector (right)
   - **Minimal**: Generation only
+  - **Playtest**: Device Preview (phone + desktop side by side), Asset Library, Inspector
 - **User presets** are saved from the current layout via the Layout Preset menu. They can be managed there and in Settings → Workspace.
 - The active layout auto-saves and is restored on reload.
 
@@ -104,9 +118,13 @@ Panels never call each other directly. All connections go through the shared sto
 
 ## 6. Responsive Behavior
 
-Desktop-first. Below a breakpoint (value in config), the dock area collapses into a single-panel tabbed view, and the NavRail becomes icon-only or a bottom bar.
+**The suite itself** is desktop-first. Below a breakpoint (value in config), the dock area collapses into a single-panel tabbed view, and the NavRail becomes icon-only or a bottom bar.
+
+**Games made with the suite** are fully responsive on both desktop and mobile. Each game has separate mobile and desktop UI profiles, which you can view in the Device Preview panel. See `App Software Architecture.md` §8b.
 
 ## 7. Change Log
 
 - 2026-11-28: Initial planned UI map written (no UI built yet).
 - 2026-11-28: Added the model picker, the Coming Soon output types, and the final category list.
+- 2026-11-28: Added the Platform Focus choice, the Device Preview panel, the Playtest preset, and Project Settings → Platforms/Export. Noted the post-V1 Costs & Revenue nav item.
+- 2026-11-28: Added the Game Type choice to Create Project. Noted the post-V1 Code panel.

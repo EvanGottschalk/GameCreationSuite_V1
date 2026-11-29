@@ -2,7 +2,8 @@
 
 **Status:** Proposed — awaiting lead approval
 **Created:** 2026-11-28
-**Source of requirements:** `docs/dev_notes/App Description.md`
+**Source of requirements:** `docs/dev_notes/App Initial Description.md` (items 1–3. Item 4 is deferred to after V1; see §9)
+**Updated:** 2026-11-28. Added item 3 (Full Mobile Native and Web App Functionality) as Phases 7–8. Recorded item 4 (Costs & Revenue) as post-V1 work. Recorded the game type (2D/3D per project) and AI gameplay coding (Claude, after V1) decisions.
 
 ---
 
@@ -11,6 +12,7 @@
 Build the first working version (V1) of GameCreationSuite: a web app with
 1. An Adobe-style **customizable UI**: a left nav column (Workspace, Projects, Settings), and a Workspace made of resizable, rearrangeable, dockable panels whose layouts can be saved as presets. Light and dark mode, clean/sleek/futuristic look, green + purple accents.
 2. An **Asset Generation Pipeline**: users collect text snippets and reference images/videos in a project, tick checkboxes to pick which ones feed a generation, pick an asset category (Item, Character, Setting, …) from a dropdown, and click **Generate**. The pipeline assembles the selected items plus the category's description into a prompt for a generative AI provider, then saves the result back into the project as a new asset.
+3. **Full mobile native and web app functionality for the games users make:** every game is responsive on desktop and mobile, with separate UI customizations for each. When creating a game, the user chooses **Mobile First** or **Web First**. Mobile-first games are built so they can be installed on iPhone and Android and submitted to the App Store and Google Play. For every game, the suite shows a **mobile version on an on-screen smartphone** and a **desktop version in an on-screen desktop window**.
 
 ## 2. Proposed Tech Stack
 
@@ -26,10 +28,13 @@ Build the first working version (V1) of GameCreationSuite: a web app with
 | File storage | **Cloudflare R2** (S3-compatible; local dev uses the filesystem behind the same `StorageService` interface) | Reference images/videos and generated outputs. No download (egress) fees |
 | AI providers | **fal.ai** first, behind a provider adapter interface | fal.ai hosts many image and video models, so users can **choose a model** per generation. More providers can be added later as adapters |
 | Accounts | **Single-user in V1** | No login. The data model leaves room to add accounts later |
+| Game runtime (games users make) | **HTML5/web game templates**, one per game type: **2D → Phaser** (V1), **3D → Three.js or Babylon.js** (after V1; shown as "Coming Soon") | One web codebase runs in the desktop window preview, the smartphone preview, browsers, and inside native wrappers |
+| Native mobile packaging | **Capacitor** | Wraps a web game into real iOS and Android projects that can be installed and submitted to the stores, with no second codebase |
+| Installable web games | **PWA** (web app manifest + service worker) | Web-first games can still be installed to a home screen |
 | Testing | **Vitest** (unit) + **Playwright** (e2e) | |
 | Lint/format | ESLint + Prettier | |
 
-> Web3 is not part of the App Description, so V1 includes no Web3 work. The architecture leaves room for it (e.g., wallet auth or asset ownership) later.
+> Web3 is not part of the App Initial Description, so V1 includes no Web3 work. The architecture leaves room for it (e.g., wallet auth or asset ownership) later.
 
 ## 3. Non-Negotiable Rules Applied to This Plan
 
@@ -71,7 +76,7 @@ Each phase ends with a working, runnable app, updated docs, and a short check-in
   - **Preview**: large view of the selected or generated asset
   - **Inspector**: metadata and tags for the selected asset
   - **Category Guide**: shows/edits the description of each category
-- **Layout presets:** save the current layout under a name, load it, rename it, delete it, set a default, and reset to the factory layout. Built-in presets are defined in config (e.g., "Generate", "Review", "Minimal"). User presets are stored in localStorage in this phase and move to the DB in Phase 7.
+- **Layout presets:** save the current layout under a name, load it, rename it, delete it, set a default, and reset to the factory layout. Built-in presets are defined in config (e.g., "Generate", "Review", "Minimal"). User presets are stored in localStorage in this phase and move to the DB in Phase 9.
 - "Window" menu (Adobe-style) in a Workspace toolbar to open or close panels and switch presets.
 
 **Done when:** a custom layout survives a reload, and presets can be switched.
@@ -81,7 +86,9 @@ Each phase ends with a working, runnable app, updated docs, and a short check-in
 - `/projects`: list/grid view showing the name and key details, plus search, sort, and Create / Duplicate / Archive / Delete actions.
 - **Edit** sets the project as active and opens it in `/workspace` (`/workspace?project=<id>`). The Workspace header shows the active project and has a project switcher.
 - **Project Settings** (nested in the project; reachable from the project card menu and the Workspace header): name, description, default category, default AI provider/model overrides, and custom categories.
-- Data starts in localStorage behind a `ProjectRepository` interface, so Phase 7 can swap in the DB without changing the UI.
+- **Platform Focus** (item 3): the Create Project flow requires a choice between **Mobile First** and **Web First**, explained in one line each (text in config). The choice is stored on the project as `platformFocus`, shown as a badge on the project card, and can be changed in Project Settings. It sets defaults for the game: preview device order, orientation, touch vs. mouse/keyboard controls, and which export targets are enabled (Phase 8).
+- **Game Type:** the Create Project flow also asks for **2D** or **3D**. 3D is shown but disabled and marked **"Coming Soon"** in V1. The choice is stored as `gameType` and decides which game template the project uses (Phase 7). Options and availability flags live in `config/game_platform_config.ts`.
+- Data starts in localStorage behind a `ProjectRepository` interface, so Phase 9 can swap in the DB without changing the UI.
 
 **Done when:** you can create a project, edit it in the Workspace, and change its project settings.
 
@@ -114,9 +121,29 @@ Each phase ends with a working, runnable app, updated docs, and a short check-in
 - **Generation panel UI:** chat-style thread (your prompt + results), category dropdown, output type (Image, Video loop, Coming Soon types), model picker, the selection summary from the Reference Board, a Generate button, a progress state, and actions on results (Save to library, Use as reference, Regenerate, Discard).
 - **Consistency aids for characters:** "pin" canonical reference images for an asset so they are auto-selected whenever that asset is regenerated, and keep the category plus the asset's description in every prompt.
 
-**Done when:** the example from the App Description works end to end. With 10 paragraphs and 10 images on the board, the user ticks 3 of each, picks "Item", clicks Generate, and gets a saved Item asset whose lineage lists the 6 inputs.
+**Done when:** the example from the App Initial Description works end to end. With 10 paragraphs and 10 images on the board, the user ticks 3 of each, picks "Item", clicks Generate, and gets a saved Item asset whose lineage lists the 6 inputs.
 
-### Phase 7 — Persistence, Backend Hardening & Deployment
+### Phase 7 — Game Build & Device Preview (item 3)
+- **Game template:** each project gets a starter HTML5 game build from the template for its `gameType`. V1 includes only the **2D Phaser template**. A template-registry interface lets a 3D template be added later without touching the preview or export code. The build is a static web bundle served at `/play/<projectId>`. It loads the project's assets from a generated **asset manifest** (`/play/<projectId>/manifest.json`), so generated Characters, Items, Objects, and Settings appear in the running game.
+- **Responsive game shell:** the template detects form factor and orientation. It applies a **mobile UI profile** (touch controls, larger hit targets, safe-area insets, portrait or landscape lock) or a **desktop UI profile** (mouse/keyboard, a denser HUD). Each profile is customizable per project. The defaults follow `platformFocus`, and all profile values live in `config/game_platform_config.ts`.
+- **Device Preview panel** (new Workspace panel), with two views that can be shown side by side or as tabs:
+  - **Smartphone view:** the game in an on-screen phone frame. A device picker offers generic iPhone-size and Android-size presets with viewport, pixel ratio, and safe areas. It also has rotate, zoom-to-fit, and reload controls.
+  - **Desktop view:** the game in an on-screen desktop window with browser-style chrome, a resizable frame, and resolution presets (e.g., 1280×720, 1920×1080).
+  - Both views are sandboxed iframes of `/play/<projectId>` with a query flag that forces the matching UI profile. They hot-reload when assets change.
+- New built-in layout preset **"Playtest"**: Device Preview (phone + desktop side by side), Asset Library, Inspector.
+
+**Done when:** a project's generated assets show up in the running game, and the same game renders correctly in both the smartphone and the desktop views, each with its own UI profile.
+
+### Phase 8 — Native Mobile Packaging & Store Readiness (item 3)
+- **Export panel / Project Settings → Platforms:** set the app name, bundle ID (iOS) / application ID (Android), version, app icon, and splash screen (both can be generated with the asset pipeline), orientation, and target platforms. Mobile First projects enable iOS and Android by default. Web First projects enable Web/PWA by default and can still turn on iOS and Android.
+- **Web export:** a static bundle plus PWA manifest and service worker, downloadable as a .zip and deployable.
+- **Native export:** generate a **Capacitor** project (iOS + Android) around the game bundle, downloadable as a .zip that opens in Xcode and Android Studio.
+- **Store-readiness checklist:** icon sizes, splash screens, privacy policy URL, required permission descriptions, version/build numbers, and screenshots (captured from the Device Preview). Shown per platform with pass/fail status.
+- **Not in V1:** fully automated cloud builds and store submission (signing, uploading to App Store Connect / Google Play Console). These are noted as a follow-up step, because iOS builds need macOS and Apple developer credentials.
+
+**Done when:** a Mobile First project exports a Capacitor project that builds and runs on an iOS simulator and an Android emulator, and a Web First project exports an installable PWA.
+
+### Phase 9 — Persistence, Backend Hardening & Deployment
 - Move the repositories from localStorage to Neon Postgres via Prisma (Projects, Assets, Categories, LayoutPresets, GenerationJobs, AppSettings).
 - Use Cloudflare R2 for files, with signed upload and download URLs.
 - Deploy to Vercel (preview and production environments).
@@ -125,11 +152,11 @@ Each phase ends with a working, runnable app, updated docs, and a short check-in
 
 **Done when:** data survives a server restart and stays the same across browsers for the same user.
 
-### Phase 8 — Polish & QA
+### Phase 10 — Polish & QA
 - Responsive behavior. Desktop-first, because a docking UI isn't practical on phones. Small screens fall back to a single-panel tabbed view.
 - Accessibility: keyboard navigation of panels and nav, focus states, contrast checks in both themes.
 - Empty states, loading skeletons, error toasts, and undo for destructive actions.
-- Playwright e2e for the core flows: create project → add references → generate → save; save/load layout presets.
+- Playwright e2e for the core flows: create project (Mobile First and Web First) → add references → generate → save → see it in the Device Preview (phone + desktop); save/load layout presets; web and native export.
 
 ## 5. Config Files to Be Added
 
@@ -144,6 +171,7 @@ Each phase ends with a working, runnable app, updated docs, and a short check-in
 | `config/generation_config.ts` | Prompt templates, output types, limits, polling intervals |
 | `config/providers_config.ts` | Provider IDs, model IDs, endpoint base URLs |
 | `config/app_settings_config.ts` | App settings schema defaults |
+| `config/game_platform_config.ts` | Game Type options (2D / 3D Coming Soon) + template mapping, Platform Focus options + labels, mobile/desktop UI profile defaults, device preview presets (phone sizes, desktop resolutions), export targets, store-readiness checklist items |
 | `config/external_links.ts` | External URLs (docs, support) when needed |
 
 ## 6. Security & Data Notes
@@ -161,6 +189,21 @@ Each phase ends with a working, runnable app, updated docs, and a short check-in
 5. **Docking library:** dockview.
 6. **Built-in categories:** Character, Item, Object, and Setting (definitions in Phase 5).
 
+7. **Multi-platform games (item 3):** included in V1 as Phases 7–8. Fully automated store submission is a follow-up step after V1.
+
+8. **Game type / engine:** the user picks **2D or 3D per project**. V1 ships 2D (Phaser). 3D (Three.js/Babylon.js) is marked "Coming Soon".
+9. **Gameplay authoring:** **AI-generated code + chat**, using the **Claude API**. Scheduled **right after V1** (see §9). V1 ends with the starter template showing the project's assets.
+
 ## 8. Immediate Next Step
 
 Start **Phase 0 — Project Scaffold** once the lead approves this plan.
+
+## 9. After V1 (Deferred)
+
+- **AI Gameplay Coding** (lead decision 2026-11-28): users describe mechanics, rules, levels, and controls in a chat, and **Claude** (Anthropic API) writes and edits the game's code. The code is shown in a new **Code** panel and runs live in the Device Preview. This gets its own numbered plan. It will need an `ANTHROPIC_API_KEY` in `.env`, which gets added to `.env.example` when that plan starts. Groundwork in V1: the game template keeps gameplay code in a clearly separated module that the template registry can rebuild, so AI-written code can be dropped in later.
+- **3D game template** (Three.js or Babylon.js), shown as "Coming Soon" in V1.
+- **Costs & Revenue section** (App Initial Description item 4): a new left-nav section with tables and graphs of what we spend making each game (e.g., AI generation costs from fal.ai jobs, hosting, store fees) and what we earn. It also includes projection tools for user acquisition, activity, in-app purchases, and similar rates. **This waits until V1 is complete** and gets its own numbered plan. Groundwork in V1: generation jobs already record provider, model, and timestamps. We will also save each job's **cost** when fal.ai returns it, so spending history is ready when this section is built.
+- Automated cloud builds and store submission for iOS and Android.
+- Additional animation output types (sprite sheets, rig animation) that are marked "Coming Soon" in V1.
+- Additional AI providers beyond fal.ai.
+- Multi-user accounts.

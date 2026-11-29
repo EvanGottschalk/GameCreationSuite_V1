@@ -29,12 +29,17 @@
 
 Next.js (App Router) + TypeScript · Tailwind CSS (theme tokens as CSS variables) · dockview · Zustand · Zod · Prisma + Neon Postgres · Cloudflare R2 (S3-compatible) · fal.ai · Vitest + Playwright. Hosted on **Vercel**. **Single-user** in V1 (no auth).
 
+**Games built with the suite:** HTML5/web game templates chosen by the project's `gameType`: 2D → Phaser (V1), 3D → Three.js/Babylon.js (after V1) · Capacitor for iOS/Android packaging · PWA manifest + service worker for installable web games.
+
 ## 3. Directory Layout (planned)
 
 ```
 config/                      # ALL literal values (Config Paradigm)
 docs/dev_notes/              # Documentation + Plans/
-prisma/schema.prisma         # DB schema (Phase 7)
+prisma/schema.prisma         # DB schema (Phase 9)
+game-templates/              # Starter HTML5 games, one per game type (Phase 7)
+  2d-phaser/                 # V1
+  (3d-…/)                    # after V1
 public/                      # Static assets (icons, logos)
 src/
   app/                       # Next.js routes
@@ -43,6 +48,7 @@ src/
     projects/page.tsx
     projects/[id]/settings/page.tsx
     settings/page.tsx
+    play/[projectId]/        # Serves a project's game build + manifest.json (Phase 7)
     api/…/route.ts           # API route handlers
   components/
     shell/                   # AppShell, NavRail, TopBar
@@ -54,13 +60,16 @@ src/
     settings/                # App settings sections
     assets/                  # Asset types, hooks
     generation/              # Generation client hooks, job status
+    device-preview/          # Phone frame, desktop window frame, device presets (Phase 7)
+    export/                  # Platform settings, export UI, store-readiness checklist (Phase 8)
   stores/                    # Zustand stores
   lib/
     repositories/            # Repository interfaces + localStorage/API implementations
     schemas/                 # Zod schemas shared by client and server
     theme/                   # ThemeProvider, token → CSS variable mapping
   server/
-    services/                # PromptBuilder, GenerationService, StorageService, JobRunner
+    services/                # PromptBuilder, GenerationService, StorageService, JobRunner,
+                             # ManifestBuilder, GameBuildService, ExportService (web/PWA + Capacitor)
     providers/               # GenerationProvider interface + adapters
     db/                      # Prisma client
 tests/                       # Vitest unit + Playwright e2e
@@ -74,11 +83,12 @@ Every literal value lives in `config/*.ts` and is imported through the `@config/
 
 | Entity | Key fields |
 |---|---|
-| **Project** | id, name, description, coverAssetId, tags[], settings (defaultCategory, providerOverrides, customCategories[]), createdAt, updatedAt, archived |
+| **Project** | id, name, description, coverAssetId, tags[], **gameType** (`2d`\|`3d`; `3d` is Coming Soon), **platformFocus** (`mobile_first`\|`web_first`), **uiProfiles** { mobile, desktop } (per-project overrides of the defaults in `config/game_platform_config.ts`), **platforms** { appName, bundleId, applicationId, version, iconAssetId, splashAssetId, orientation, targets[] (`web`\|`ios`\|`android`) }, settings (defaultCategory, providerOverrides, customCategories[]), createdAt, updatedAt, archived |
 | **Asset** | id, projectId, name, kind (`text`\|`image`\|`video`\|`video_loop`; later `sprite_sheet`, `rig_animation`), categoryId, tags[], content (text) or fileKey, thumbnailKey, source (`uploaded`\|`generated`), pinnedReferenceIds[], lineage { jobId, inputAssetIds[] } |
 | **Category** | id, label, aiDescription, builtIn (bool), projectId (null for built-in) |
 | **LayoutPreset** | id, name, builtIn, dockviewJson, isDefault |
-| **GenerationJob** | id, projectId, categoryId, outputKind, modelId, inputAssetIds[], chatMessage, builtPrompt, provider, model, status (`queued`\|`running`\|`succeeded`\|`failed`), outputAssetIds[], error, timestamps |
+| **GenerationJob** | id, projectId, categoryId, outputKind, modelId, inputAssetIds[], chatMessage, builtPrompt, provider, model, status (`queued`\|`running`\|`succeeded`\|`failed`), outputAssetIds[], **cost** (when the provider returns it; groundwork for the post-V1 Costs & Revenue section), error, timestamps |
+| **ExportJob** | id, projectId, target (`web`\|`ios`\|`android`), status, artifactKey (.zip in storage), checklistResults, timestamps |
 | **AppSettings** | theme, density, defaultPresetId, defaultModels (per output kind), … |
 
 **Built-in categories** (from `config/asset_categories_config.ts`):
@@ -102,7 +112,7 @@ Panels never talk to each other directly. They share state through these stores,
 
 Data access goes through **repository interfaces** (`ProjectRepository`, `AssetRepository`, `LayoutPresetRepository`, `SettingsRepository`).
 - Phases 2–5: localStorage/IndexedDB implementations (fast iteration, no backend needed).
-- Phase 7: API-backed implementations (Prisma/Postgres), swapped in without UI changes.
+- Phase 9: API-backed implementations (Prisma/Postgres), swapped in without UI changes.
 
 ## 8. Asset Generation Pipeline
 
@@ -124,6 +134,20 @@ interface GenerationProvider {
 }
 ```
 
+## 8b. Game Runtime, Device Preview & Export (App Initial Description item 3)
+
+**Game build:** each project has a game built from the template that a **template registry** maps from its `gameType` (`game-templates/2d-phaser/` in V1). Each template keeps its gameplay code in a separate module from the asset-loading/UI-profile shell, so AI-written gameplay code (after V1, using the Claude API) can be swapped in without changing the preview or export code. The build is served as a static bundle at `/play/<projectId>`. `ManifestBuilder` writes `/play/<projectId>/manifest.json`, which lists the project's assets (id, category, kind, URL, tags). The game loads its assets from this manifest, so newly generated assets show up without code changes.
+
+**UI profiles:** the game shell picks a `mobile` or `desktop` profile using form factor, orientation, and pointer type. The query parameter `?profile=mobile|desktop` can force one, and the Device Preview uses it. Each profile holds control scheme, HUD density, hit-target size, safe-area handling, and orientation lock. Defaults come from `config/game_platform_config.ts` and depend on `platformFocus`. Per-project overrides are saved in `Project.uiProfiles`.
+
+**Device Preview:** sandboxed iframes of `/play/<projectId>?profile=…`, shown inside a phone frame (sized from device presets: viewport, DPR, safe areas) and a desktop-window frame (resolution presets). When assets change, the manifest is rebuilt and the preview iframes reload.
+
+**Export (`ExportService`):**
+- `web`: static bundle + PWA manifest + service worker → .zip
+- `ios` / `android`: Capacitor project around the same bundle (app name, bundle/application ID, icons, splash, orientation from `Project.platforms`) → .zip that opens in Xcode / Android Studio
+- Store-readiness checks run first and are saved on the `ExportJob`.
+- Automated signing, cloud builds, and store submission are out of scope for V1.
+
 ## 9. API Surface (planned)
 
 | Route | Methods | Purpose |
@@ -137,6 +161,9 @@ interface GenerationProvider {
 | `/api/jobs/:id` | GET (+SSE) | Job status |
 | `/api/presets` | GET, POST, PATCH, DELETE | Layout presets |
 | `/api/settings` | GET, PATCH | App settings |
+| `/play/:projectId` | GET | Running game build (+ `manifest.json`) for previews |
+| `/api/projects/:id/exports` | GET, POST | List/start web, iOS, or Android exports |
+| `/api/exports/:id` | GET | Export status + download URL |
 
 ## 10. Security
 
@@ -149,11 +176,14 @@ interface GenerationProvider {
 
 | Variable | Purpose |
 |---|---|
-| `DATABASE_URL` | Neon Postgres connection string (Phase 7) |
-| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | Cloudflare R2 storage (Phase 7) |
+| `DATABASE_URL` | Neon Postgres connection string (Phase 9) |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | Cloudflare R2 storage (Phase 9) |
 | `FAL_KEY` | fal.ai API key (Phase 6) |
+| `ANTHROPIC_API_KEY` | Claude API for AI gameplay coding (after V1; not added to `.env.example` until then) |
 
 ## 12. Change Log
 
 - 2026-11-28: Initial planned architecture written (no code yet).
 - 2026-11-28: Lead decisions recorded: fal.ai, single-user, Vercel + Neon + R2, dockview, video loops in V1 with other animation types marked Coming Soon, and the Character/Item/Object/Setting categories.
+- 2026-11-28: Added item 3 (multi-platform games): platformFocus, UI profiles, game runtime, Device Preview, and web/Capacitor export. Added job cost tracking as groundwork for item 4 (Costs & Revenue, after V1).
+- 2026-11-28: Added `gameType` (2D/3D) and the template registry. Planned AI gameplay coding with the Claude API for after V1.

@@ -15,8 +15,6 @@ Our project, GameCreationSuite, is a web application for creating video games. I
 
 # Non-Negotiable Rules
 
-# Non-Negotiable Rules
-
 1. **Config Paradigm**: Every literal value (strings, URLs, colors, flags) lives in config/*.ts. Nothing is hardcoded in components. To add a value: add it to the correct config file → export it → import it at the usage site.
 2. **Never Commit or Push to Github**: I will take care of committing and pushing to Github. Don’t do it unless I tell you to explicitly.
 3. **Always Kill localhost After Testing with it**: If you run something on localhost:3000 or any other localhost for testing, always kill it after you are done.
