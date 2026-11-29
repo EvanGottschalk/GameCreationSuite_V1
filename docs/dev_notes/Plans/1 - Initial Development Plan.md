@@ -1,6 +1,6 @@
 # 1 - Initial Development Plan
 
-**Status:** Proposed — awaiting lead approval
+**Status:** Approved by the lead (2026-11-28). In progress. Phase 0 done.
 **Created:** 2026-11-28
 **Source of requirements:** `docs/dev_notes/App Initial Description.md` (items 1–3. Item 4 is deferred to after V1; see §9)
 **Updated:** 2026-11-28. Added item 3 (Full Mobile Native and Web App Functionality) as Phases 7–8. Recorded item 4 (Costs & Revenue) as post-V1 work. Recorded the game type (2D/3D per project) and AI gameplay coding (Claude, after V1) decisions. Added promotional materials (ads, commercials) to the Asset Generation Pipeline as Phase 6b.
@@ -49,7 +49,8 @@ Build the first working version (V1) of GameCreationSuite: a web app with
 
 Each phase ends with a working, runnable app, updated docs, and a short check-in with the lead.
 
-### Phase 0 — Project Scaffold
+### Phase 0 — Project Scaffold ✅ Done (2026-11-28)
+*Notes: no `@config/*` imports are used in tool configs (Vitest/Playwright import `./config/...` relatively). Added `config/dev_config.ts` for dev and test values. TypeScript is pinned to `~6.0.3` for typescript-eslint compatibility.*
 - Initialize Next.js + TypeScript + Tailwind + ESLint/Prettier in the repo root.
 - Folder layout per `App Software Architecture.md` (`src/app`, `src/components`, `src/features/*`, `src/lib`, `src/server`, `config/`).
 - Set up a `@config/*` path alias.
@@ -196,6 +197,7 @@ Promo materials use the same pipeline (selection checkboxes, chat, model picker,
 | `config/app_settings_config.ts` | App settings schema defaults |
 | `config/game_platform_config.ts` | Game Type options (2D / 3D Coming Soon) + template mapping, Platform Focus options + labels, mobile/desktop UI profile defaults, device preview presets (phone sizes, desktop resolutions), export targets, store-readiness checklist items |
 | `config/external_links.ts` | External URLs (docs, support) when needed |
+| `config/dev_config.ts` | Dev server port, e2e base URL/timeouts, test file locations *(added in Phase 0)* |
 
 ## 6. Security & Data Notes
 

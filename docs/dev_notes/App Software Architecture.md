@@ -1,7 +1,26 @@
 # App Software Architecture
 
 **Last updated:** 2026-11-28
-**Status:** *Planned.* No application code exists yet. This document describes the target architecture from `Plans/1 - Initial Development Plan.md`. Update it as each phase is built, and mark sections **Implemented** once they are.
+**Status:** **Phase 0 (scaffold) implemented.** Everything else is *planned*. This document describes the target architecture from `Plans/1 - Initial Development Plan.md`. Update it as each phase is built, and mark sections **Implemented** once they are.
+
+## 0. Current Implementation (Phase 0)
+
+| Item | Detail |
+|---|---|
+| Runtime | Node ≥ 20.9 (developed on Node 22) |
+| Framework | Next.js 16 (App Router, Turbopack dev), React 19 |
+| Language | TypeScript `~6.0.3`, `strict`. Pinned below 6.1 because typescript-eslint doesn't support TS 7 yet |
+| Styling | Tailwind CSS 4 via `@tailwindcss/postcss` (`src/app/globals.css`) |
+| Lint / format | ESLint 10 flat config (`eslint.config.mjs`: next core-web-vitals + next typescript + prettier), Prettier (`.prettierrc.json`) |
+| Tests | Vitest 5 (`vitest.config.ts`, `tests/unit/`), Playwright (`playwright.config.ts`, `tests/e2e/`, Chromium; starts and stops the dev server itself) |
+| Path aliases | `@/*` → `src/*`, `@config/*` → `config/*` (in `tsconfig.json` and `vitest.config.ts`) |
+| Config files in use | `config/site_metadata.ts` (layout metadata), `config/ui_config.ts` (placeholder home), `config/dev_config.ts` (dev port, e2e URL/timeouts, test locations) |
+| Excluded | `config/EXAMPLE - *.ts` is excluded from tsc, ESLint, and Prettier (reference files from another project) |
+| Env | `.env.example` lists `DATABASE_URL`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `FAL_KEY` |
+
+**Scripts:** `dev`, `build`, `start`, `lint`, `typecheck`, `format`, `format:check`, `test` (Vitest), `test:watch`, `test:e2e` (Playwright).
+
+**Routes today:** `/` (placeholder home). It becomes a redirect to `/workspace` in Phase 1.
 
 ---
 
@@ -192,6 +211,7 @@ interface GenerationProvider {
 ## 12. Change Log
 
 - 2026-11-28: Initial planned architecture written (no code yet).
+- 2026-11-28: **Phase 0 implemented**: Next.js 16 / React 19 / TS 6.0 / Tailwind 4 scaffold, ESLint 10 + Prettier, Vitest + Playwright smoke tests, `.env.example`, and `config/site_metadata.ts`, `ui_config.ts`, `dev_config.ts`.
 - 2026-11-28: Lead decisions recorded: fal.ai, single-user, Vercel + Neon + R2, dockview, video loops in V1 with other animation types marked Coming Soon, and the Character/Item/Object/Setting categories.
 - 2026-11-28: Added item 3 (multi-platform games): platformFocus, UI profiles, game runtime, Device Preview, and web/Capacitor export. Added job cost tracking as groundwork for item 4 (Costs & Revenue, after V1).
 - 2026-11-28: Added promotional materials: asset `purpose`, promo types/formats, the text provider, and the Ad Composer.
