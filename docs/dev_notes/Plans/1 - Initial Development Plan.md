@@ -85,7 +85,7 @@ Each phase ends with a working, runnable app, updated docs, and a short check-in
 
 **Done when:** a custom layout survives a reload, and presets can be switched.
 
-### Phase 3 — Projects Section ✅ Built (2026-11-29). Awaiting the lead's review
+### Phase 3 — Projects Section ✅ Done (2026-11-29; approved by the lead)
 *Notes: Data is validated with **zod** (`src/lib/schemas/project.ts`) and stored by `localProjectRepository` behind the `ProjectRepository` interface. Unreadable stored entries are skipped (with a toast) but kept, never deleted. **Cover image:** a monogram placeholder until assets exist; choosing a cover asset comes with Phase 5 (`coverAssetId` is already on the model). **Asset counts:** "No assets yet" until Phase 5. **Categories** config (`config/asset_categories_config.ts`, with the AI descriptions) was created now because Project Settings needs it; Phase 5 reuses it. **Provider/model overrides:** the field exists (`settings.modelOverrides`); the picker comes with the model catalog in Phase 6. Project Settings → Export is shown as Coming soon (Phase 8). Game type is fixed after creation (shown read-only). New primitives: `ChoiceCards`, `TagInput`, `Menu` icon trigger, wide `Modal`.*
 - Project model: name, description, cover image, genre/tags, created/updated dates, asset counts, project settings.
 - `/projects`: list/grid view showing the name and key details, plus search, sort, and Create / Duplicate / Archive / Delete actions.
@@ -97,7 +97,8 @@ Each phase ends with a working, runnable app, updated docs, and a short check-in
 
 **Done when:** you can create a project, edit it in the Workspace, and change its project settings.
 
-### Phase 4 — App Settings Section
+### Phase 4 — App Settings Section ✅ Built (2026-11-29). Awaiting the lead's review
+*Notes: Settings are tabs (`/settings?section=…`) and save as they change; there is no save bar. **Where things are stored:** Appearance stays in `uiStore` (the pre-paint script reads it, so there's no flash), layouts stay in `layoutStore`, and default models are in a new `appSettingsStore` (zod-validated). The settings **schema** is in `src/lib/schemas/appSettings.ts` like the project schema; the options, defaults, and text are in `config/app_settings_config.ts`. **Accent intensity** is Subtle / Standard / Vivid and changes only the violet tokens. **Density** is Comfortable / Compact and scales Tailwind's spacing unit, bar heights, and dock tabs (text size unchanged). **AI providers:** keys are never entered in the UI (they stay in `.env`, per §10); the page shows whether each key is set via `GET /api/providers/status`. Whether the key actually works is checked on the first generation (Phase 6). Anthropic is listed as Coming soon. The **model catalog** (`config/providers_config.ts`) and **output types** (`config/generation_config.ts`) were created now, ahead of Phase 6; the fal.ai endpoint ids come from fal.ai's docs and get confirmed against the live API in Phase 6. **Storage** shows browser space per area and offers "Reset workspace layouts" and "Reset app settings" (projects are deleted from Projects only). "Manage layouts…" in the Workspace Layout menu opens Settings → Workspace. New primitive: `SegmentedControl`.*
 - `/settings` (app-wide, not per-project): Appearance (theme, accent intensity, UI density), Workspace (default preset, manage presets), AI Providers (enter keys and choose default models; keys are stored server-side only, see §6), Storage/usage, and About.
 - Settings schema and defaults live in `config/app_settings_config.ts`.
 - **AI Providers** section in V1: shows whether fal.ai is connected (via a server-side `FAL_KEY` check) and lets the user choose default models for each output type (image, video loop).

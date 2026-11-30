@@ -56,6 +56,9 @@
   --shadow-panel: 0 18px 40px -18px var(--gcs-shadow);
   --shadow-signal: 0 0 12px 0 var(--gcs-signal);
 
+  /* Base spacing unit: every p-*, gap-*, h-*, size-* utility is a multiple of it. UI density
+     (Settings → Appearance) changes it through --gcs-spacing. */
+  --spacing: var(--gcs-spacing);
   --spacing-rail: var(--gcs-shell-rail-width-expanded);
   --spacing-rail-collapsed: var(--gcs-shell-rail-width-collapsed);
   --spacing-tile: var(--gcs-shell-rail-tile-height);

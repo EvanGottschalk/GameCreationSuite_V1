@@ -17,6 +17,12 @@ export const projectRoutes = {
   settings: (id: string) => `${ROUTES.projects}/${encodeURIComponent(id)}/settings`,
 };
 
+// Query parameter that opens a section of /settings (ids: SETTINGS_SECTION_IDS in
+// config/app_settings_config.ts).
+export const SETTINGS_SECTION_PARAM = 'section';
+export const settingsRoute = (section: string) =>
+  `${ROUTES.settings}?${SETTINGS_SECTION_PARAM}=${encodeURIComponent(section)}`;
+
 // Where `/` sends the user. Used by src/app/page.tsx.
 export const DEFAULT_ROUTE = ROUTES.workspace;
 

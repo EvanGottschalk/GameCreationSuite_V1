@@ -1,9 +1,9 @@
 # App Software Architecture
 
 **Last updated:** 2026-11-29
-**Status:** **Phases 0–3 implemented** (scaffold; app shell, theming, navigation, UI primitives; Workspace docking panels and layout presets; Projects, Project Settings, and the Workspace project switcher). Everything else is *planned*. This document describes the target architecture from `Plans/1 - Initial Development Plan.md`. Update it as each phase is built, and mark sections **Implemented** once they are.
+**Status:** **Phases 0–4 implemented** (scaffold; app shell, theming, navigation, UI primitives; Workspace docking panels and layout presets; Projects, Project Settings, and the Workspace project switcher; App Settings). Everything else is *planned*. This document describes the target architecture from `Plans/1 - Initial Development Plan.md`. Update it as each phase is built, and mark sections **Implemented** once they are.
 
-## 0. Current Implementation (Phases 0–3)
+## 0. Current Implementation (Phases 0–4)
 
 | Item | Detail |
 |---|---|
@@ -14,8 +14,8 @@
 | Lint / format | ESLint 10 flat config (`eslint.config.mjs`: next core-web-vitals + next typescript + prettier), Prettier (`.prettierrc.json`) |
 | Tests | Vitest 5 (`vitest.config.ts`, `tests/unit/`), Playwright (`playwright.config.ts`, `tests/e2e/`, Chromium; starts and stops the dev server itself) |
 | Path aliases | `@/*` → `src/*`, `@config/*` → `config/*` (in `tsconfig.json` and `vitest.config.ts`) |
-| Config files in use | `config/site_metadata.ts` (layout metadata), `config/theme_config.ts` (color tokens per mode, radii, motion, storage key, `data-theme`/`data-nav` attributes), `config/routes_config.ts` (routes, nav items), `config/ui_config.ts` (shell sizes, all UI strings), `config/panel_config.ts` (panel types, built-in presets, dock sizes/theme, Workspace text, layout storage key), `config/projects_config.ts` (project storage keys, limits, sorts, all Projects / Create Project / Project Settings / Workspace-project text), `config/game_platform_config.ts` (game types with availability, Platform Focus options and their defaults), `config/asset_categories_config.ts` (built-in categories with AI descriptions, limits), `config/dev_config.ts` (dev port, e2e settings, Next dev indicator position) |
-| State | Zustand: `src/stores/uiStore.ts` (theme preference + nav collapsed, persisted to localStorage key `gcs-ui`, `skipHydration` + rehydrate in `UiSync`), `src/stores/toastStore.ts`, `src/features/workspace/layoutStore.ts` (current layout, active/default preset, user presets; localStorage key `gcs-workspace`, versioned) |
+| Config files in use | `config/site_metadata.ts` (layout metadata), `config/theme_config.ts` (color tokens per mode, radii, motion, storage key, `data-theme`/`data-nav` attributes), `config/routes_config.ts` (routes, nav items), `config/ui_config.ts` (shell sizes, all UI strings), `config/panel_config.ts` (panel types, built-in presets, dock sizes/theme, Workspace text, layout storage key), `config/projects_config.ts` (project storage keys, limits, sorts, all Projects / Create Project / Project Settings / Workspace-project text), `config/game_platform_config.ts` (game types with availability, Platform Focus options and their defaults), `config/asset_categories_config.ts` (built-in categories with AI descriptions, limits), `config/app_settings_config.ts` (Settings sections, storage areas and budget, app version, all Settings text), `config/providers_config.ts` (providers with their env key names, the fal.ai model catalog, default models, status route), `config/generation_config.ts` (output types with availability; Phase 6 adds prompt templates), `config/dev_config.ts` (dev port, e2e settings, Next dev indicator position) |
+| State | Zustand: `src/stores/uiStore.ts` (Appearance: theme preference, accent intensity, density; plus nav collapsed; persisted to localStorage key `gcs-ui`, `skipHydration` + rehydrate in `UiSync`; unknown stored values fall back to defaults), `src/stores/appSettingsStore.ts` (default model per output type; key `gcs-app-settings`, validated with zod on load), `src/stores/toastStore.ts`, `src/features/workspace/layoutStore.ts` (current layout, active/default preset, user presets; localStorage key `gcs-workspace`, versioned) |
 | Docking | `dockview-react` 8.x (Workspace panels) |
 | Validation | `zod` 4.x (`src/lib/schemas/`; shared with the server API in Phase 9) |
 | Projects data | `src/lib/repositories/ProjectRepository.ts` (async interface) + `localProjectRepository.ts` (localStorage key `gcs-projects`, versioned document) ; `src/features/projects/projectStore.ts` (Zustand cache + `activeProjectId`, persisted to `gcs-active-project`) |
@@ -26,7 +26,7 @@
 
 **Scripts:** `dev`, `build`, `start`, `lint`, `typecheck`, `format`, `format:check`, `test` (Vitest), `test:watch`, `test:e2e` (Playwright).
 
-**Routes today:** `/` → redirects to `/workspace`. `/workspace[?project=<id>]` shows the open project's docking panels (placeholder panel content). `/projects` lists projects. `/projects/<id>/settings` is Project Settings (dynamic route, client-rendered from the repository). `/settings` has Appearance only until Phase 4. `/ui-kit` is an internal gallery of every primitive for design review and isn't in the nav.
+**Routes today:** `/` → redirects to `/workspace`. `/workspace[?project=<id>]` shows the open project's docking panels (placeholder panel content). `/projects` lists projects. `/projects/<id>/settings` is Project Settings (dynamic route, client-rendered from the repository). `/settings[?section=appearance|workspace|providers|storage|about]` is App Settings. `GET /api/providers/status` reports which provider keys are set (dynamic, `no-store`, never returns a key). `/ui-kit` is an internal gallery of every primitive for design review and isn't in the nav.
 
 ### Theming pipeline (Phase 1)
 1. `config/theme_config.ts` defines color tokens per mode (`light`, `dark`), radii, and motion. `config/ui_config.ts` `SHELL` defines shell sizes.
@@ -60,6 +60,18 @@
 - **Store** (`projectStore.ts`): repository first, then cache, so the UI never shows unsaved data. `load()` is idempotent and also rehydrates `activeProjectId`. `setProjectRepository()` swaps the backend (Phase 9).
 - **UI**: `ProjectsView` (toolbar + grid/list), `ProjectCard` (card/row, ⋯ menu), `CreateProjectDialog`, `DeleteProjectDialog`, `settings/ProjectSettingsView` (tabbed draft form with a save bar), `settings/CategoriesSection`. Helpers: `projectQuery.ts` (`queryProjects`, `relativeTime`, `monogram`), `categories.ts` (`resolveCategories` applies overrides and appends custom categories; `categoryLabelTaken`; `removeCustomCategory` resets the default if needed).
 - **Primitives added**: `ChoiceCards` (radio cards with descriptions/badges), `TagInput` (chips; Enter/comma/paste), `Menu` `iconTrigger`, `Modal` `wide` + scrollable body, `SectionHeader` `leading`.
+
+### App Settings (Phase 4) — `src/features/settings/`
+- **Where settings live:** Appearance in `uiStore` (the pre-paint script must read it synchronously); default/saved layouts in `layoutStore` (new `resetAll()`); default models in `appSettingsStore` (`src/lib/schemas/appSettings.ts`, `parseAppSettings` falls back to defaults). All localStorage until Phase 9 (`/api/settings`, `/api/presets`).
+- **Accent intensity:** `ACCENT_COLOR_OVERRIDES` in `theme_config.ts` override only `accent`, `accent-strong`, `accent-soft`, and `focus`. `buildThemeCss` emits `:root[data-theme=<mode>][data-accent=<intensity>]` blocks; "standard" uses the base colors.
+- **Density:** `DENSITY_TOKENS` set `--gcs-spacing`, which `globals.css` maps to Tailwind's `--spacing` (so every `p-*`, `gap-*`, `h-*`, `size-*` scales), plus overrides for shell and dock px sizes, emitted as `:root[data-density=compact]`. `DOCK.gap` can't change (dockview reads it from JS).
+- `themeInitScript` sets `data-accent` and `data-density` before paint; `UiSync` keeps them in sync.
+- **Models:** `src/lib/models.ts` `modelsFor(outputType)` and `resolveModel(outputType, ...choices)` (project override → app setting → `DEFAULT_MODELS` → first catalog model; skips unknown models and wrong output types). Phase 6's model picker uses it.
+- **Provider status:** `src/lib/server/providerStatus.ts` `providerKeyStatus(env)` (pure, unit-tested) behind `src/app/api/providers/status/route.ts`. Only presence is checked; validating the key with fal.ai happens with the first generation.
+- **Storage:** `storageUsage.ts` `measureStorage` (UTF-16, 2 bytes per character, grouped by `STORAGE_AREAS`) and `formatBytes`. The meter compares against `LOCAL_STORAGE_BUDGET_BYTES` (~5 MB).
+- **UI:** `SettingsView` (tabs synced to `?section=`, written only when the user switches tabs), `AppearanceSection`, `WorkspaceSection` (reuses `PresetDialogs`, whose `dock` prop is now optional), `ProvidersSection`, `StorageSection`, `AboutSection`, `SettingRow` (`SettingRow`, `SettingGroup`, `Pill`).
+- **Primitives added/changed:** `SegmentedControl` (radio group with arrow keys; `ThemeSwitcher` now uses it). `Tabs` scroll sideways when they don't fit and keep the selected tab in view.
+- `APP_VERSION` is read from `package.json` with an import attribute (`with { type: 'json' }`) because Playwright loads config files in plain Node.
 
 ---
 
@@ -227,6 +239,7 @@ interface GenerationProvider {
 | `/api/jobs/:id` | GET (+SSE) | Job status |
 | `/api/presets` | GET, POST, PATCH, DELETE | Layout presets |
 | `/api/settings` | GET, PATCH | App settings |
+| `/api/providers/status` ✅ | GET | Which provider keys are set (booleans only) |
 | `/play/:projectId` | GET | Running game build (+ `manifest.json`) for previews |
 | `/api/projects/:id/exports` | GET, POST | List/start web, iOS, or Android exports |
 | `/api/exports/:id` | GET | Export status + download URL |
@@ -249,6 +262,7 @@ interface GenerationProvider {
 
 ## 12. Change Log
 
+- 2026-11-29: **Phase 4 implemented**: App Settings (`src/features/settings/`) with Appearance (accent intensity via `data-accent`, density via `data-density` and Tailwind `--spacing`), Workspace (default layout, rename/delete), AI providers (`GET /api/providers/status`, fal.ai model catalog, default models via `appSettingsStore` + `resolveModel`), Storage (usage meter, reset layouts/settings), and About. New config files `app_settings_config`, `providers_config`, `generation_config`; `SegmentedControl` primitive; "Manage layouts…" in the Layout menu; unit tests (theme blocks, stores, models, provider status, storage) and e2e tests (appearance, section links, layouts, providers). Removed `SECTION_TEXT.settings`.
 - 2026-11-28: Initial planned architecture written (no code yet).
 - 2026-11-29: **Phase 3 implemented**: project model (zod), `ProjectRepository` + localStorage implementation, project store, Projects grid/list with search/sort/archive/duplicate/delete, Create Project (Game Type, required Platform Focus, tags), Project Settings (General, Categories, Generation, Platforms; Export Coming soon), Workspace project switcher and empty/not-found states, new config files (`projects_config`, `game_platform_config`, `asset_categories_config`), unit tests (repository, query, categories, tags) and e2e tests (create, list actions, settings persistence, workspace switching). Removed `COMING_SOON_TOAST` and `src/app/projects/ProjectsEmpty.tsx`.
 - 2026-11-29: **Phase 2 implemented**: dockview Workspace with seven placeholder panels, declarative built-in presets (Generate, Review, Minimal, Playtest, Promote), user presets (save/update/rename/delete/default), auto-save and restore of the current layout, a "modified" signature check, the Layout and Window menus, the `Menu` primitive, the dock theme, unit tests (presets, signature, store) and e2e tests (default preset, Window menu + reload, preset switching, user preset lifecycle).

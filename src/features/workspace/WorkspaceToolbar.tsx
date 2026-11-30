@@ -1,5 +1,8 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
+import { WORKSPACE_SETTINGS_SECTION } from '@config/app_settings_config';
+import { settingsRoute } from '@config/routes_config';
 import {
   BUILT_IN_PRESETS,
   PANEL_IDS,
@@ -24,6 +27,7 @@ export interface WorkspaceToolbarProps {
 
 /** The Workspace's Layout and Window menus (Adobe-style). */
 export function WorkspaceToolbar({ dock, openDialog }: WorkspaceToolbarProps) {
+  const router = useRouter();
   const activePresetId = useLayoutStore((s) => s.activePresetId);
   const defaultPresetId = useLayoutStore((s) => s.defaultPresetId);
   const modified = useLayoutStore((s) => s.modified);
@@ -104,6 +108,13 @@ export function WorkspaceToolbar({ dock, openDialog }: WorkspaceToolbarProps) {
       label: text.reset,
       disabled: !modified,
       onSelect: dock.resetLayout,
+    },
+    { kind: 'separator', id: 'sep-3' },
+    {
+      kind: 'item',
+      id: 'manage',
+      label: text.manage,
+      onSelect: () => router.push(settingsRoute(WORKSPACE_SETTINGS_SECTION)),
     },
   ];
 

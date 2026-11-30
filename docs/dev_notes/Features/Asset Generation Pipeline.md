@@ -1,6 +1,6 @@
 # Feature: Asset Generation Pipeline
 
-**Status:** Planned (V1, Plan 1 Phases 5, 6, 6b). Groundwork from Phase 3: the four built-in categories and their AI descriptions are in `config/asset_categories_config.ts`, and each project can already override those descriptions, add custom categories, and pick a default category (Project Settings → Categories / Generation). `resolveCategories()` in `src/features/projects/categories.ts` returns what the Prompt Builder should use.
+**Status:** Planned (V1, Plan 1 Phases 5, 6, 6b). Groundwork from Phase 3: the four built-in categories and their AI descriptions are in `config/asset_categories_config.ts`, and each project can already override those descriptions, add custom categories, and pick a default category (Project Settings → Categories / Generation). `resolveCategories()` in `src/features/projects/categories.ts` returns what the Prompt Builder should use. Groundwork from Phase 4: output types (`config/generation_config.ts`), the fal.ai model catalog and default models (`config/providers_config.ts`; endpoint ids to confirm against the live API in Phase 6), Settings → AI providers (key status via `GET /api/providers/status`, default model per output type), and `resolveModel()` in `src/lib/models.ts` (project override → app setting → config default).
 **Source:** `App Initial Description.md` item 2
 
 ## Summary

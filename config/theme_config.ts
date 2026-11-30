@@ -19,7 +19,7 @@ export const FALLBACK_THEME_MODE: ThemeMode = 'dark'; // Used if system preferen
 // Media query that decides "Match system". Used by themeInitScript.ts and UiSync.tsx.
 export const SYSTEM_LIGHT_QUERY = '(prefers-color-scheme: light)';
 
-// localStorage key for persisted UI state (theme, nav collapsed). Used by src/stores/uiStore.ts and
+// localStorage key for persisted UI state (theme, accent intensity, density, nav collapsed). Used by src/stores/uiStore.ts and
 // the pre-paint script in src/lib/theme/themeInitScript.ts.
 export const UI_STORAGE_KEY = 'gcs-ui';
 
@@ -80,6 +80,72 @@ export const THEME_COLORS: Record<ThemeMode, Record<string, string>> = {
     focus: '#6B42E0',
     overlay: 'rgba(28, 24, 48, 0.38)',
     shadow: 'rgba(28, 24, 48, 0.14)',
+  },
+};
+
+// ─── Accent intensity (Settings → Appearance) ──────────────────────────────────
+// How strong the violet accent is. 'standard' uses THEME_COLORS as-is; the others override only
+// the accent tokens below. Applied with ACCENT_ATTRIBUTE on <html> (set by themeInitScript.ts
+// before paint and kept in sync by UiSync.tsx); buildThemeCss.ts emits the override blocks.
+export const ACCENT_INTENSITIES = ['subtle', 'standard', 'vivid'] as const;
+export type AccentIntensity = (typeof ACCENT_INTENSITIES)[number];
+export const DEFAULT_ACCENT_INTENSITY: AccentIntensity = 'standard';
+export const ACCENT_ATTRIBUTE = 'data-accent';
+
+export const ACCENT_COLOR_OVERRIDES: Record<
+  Exclude<AccentIntensity, 'standard'>,
+  Record<ThemeMode, Record<string, string>>
+> = {
+  subtle: {
+    dark: {
+      accent: '#8F80CC', // Dusty violet
+      'accent-strong': '#A597DA',
+      'accent-soft': '#221E31',
+      focus: '#A597DA',
+    },
+    light: {
+      accent: '#6656B0',
+      'accent-strong': '#54459A',
+      'accent-soft': '#F0EDF8',
+      focus: '#6656B0',
+    },
+  },
+  vivid: {
+    dark: {
+      accent: '#A36BFF', // Saturated electric violet
+      'accent-strong': '#BC90FF',
+      'accent-soft': '#34215E',
+      focus: '#BC90FF',
+    },
+    light: {
+      accent: '#6526F0',
+      'accent-strong': '#5010D6',
+      'accent-soft': '#E3D6FF',
+      focus: '#6526F0',
+    },
+  },
+};
+
+// ─── UI density (Settings → Appearance) ────────────────────────────────────────
+// Density changes spacing, control heights, and bar heights; text size stays the same.
+// `spacing` feeds Tailwind's --spacing (every p-*, gap-*, h-* utility scales with it). `shell` and
+// `dock` override the matching SHELL / DOCK sizes (px) from ui_config.ts and panel_config.ts.
+// Applied with DENSITY_ATTRIBUTE on <html>, like the accent.
+export const DENSITIES = ['comfortable', 'compact'] as const;
+export type Density = (typeof DENSITIES)[number];
+export const DEFAULT_DENSITY: Density = 'comfortable';
+export const DENSITY_ATTRIBUTE = 'data-density';
+
+export const DENSITY_TOKENS: Record<
+  Density,
+  { spacing: string; shell: Record<string, number>; dock: Record<string, number> }
+> = {
+  comfortable: { spacing: '0.25rem', shell: {}, dock: {} },
+  compact: {
+    spacing: '0.2rem',
+    shell: { topBarHeight: 40, railTileHeight: 34 },
+    // Not `gap`: dockview reads DOCK.gap from JS (DOCK_THEME), so a CSS override would not apply.
+    dock: { tabBarHeight: 30, tabInsetBlock: 4 },
   },
 };
 

@@ -42,6 +42,8 @@ interface LayoutState {
   renameUserPreset: (id: string, name: string) => void;
   deleteUserPreset: (id: string) => void;
   setDefaultPreset: (id: string) => void;
+  /** Deletes every user preset and the saved layout; the next Workspace visit loads the factory preset. */
+  resetAll: () => void;
 }
 
 /** True if `id` names a built-in preset or one of `userPresets`. */
@@ -66,6 +68,15 @@ export function presetNameError(
   return taken ? PRESET_DIALOG_TEXT.nameTaken : undefined;
 }
 
+// A fresh install: no saved layout, so the Workspace applies the factory default preset.
+const FACTORY_STATE = {
+  currentLayout: null,
+  activePresetId: FACTORY_DEFAULT_PRESET_ID,
+  presetSignature: '',
+  modified: false,
+  defaultPresetId: FACTORY_DEFAULT_PRESET_ID,
+} satisfies Partial<LayoutState>;
+
 function newUserPresetId(): string {
   return `${USER_PRESET_ID_PREFIX}${crypto.randomUUID()}`;
 }
@@ -78,11 +89,7 @@ function newUserPresetId(): string {
 export const useLayoutStore = create<LayoutState>()(
   persist(
     (set) => ({
-      currentLayout: null,
-      activePresetId: FACTORY_DEFAULT_PRESET_ID,
-      presetSignature: '',
-      modified: false,
-      defaultPresetId: FACTORY_DEFAULT_PRESET_ID,
+      ...FACTORY_STATE,
       userPresets: [],
       hydrated: false,
 
@@ -138,6 +145,8 @@ export const useLayoutStore = create<LayoutState>()(
         }),
 
       setDefaultPreset: (id) => set({ defaultPresetId: id }),
+
+      resetAll: () => set({ ...FACTORY_STATE, userPresets: [] }),
     }),
     {
       name: WORKSPACE_STORAGE_KEY,

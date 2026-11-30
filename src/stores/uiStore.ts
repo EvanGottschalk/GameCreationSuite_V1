@@ -1,18 +1,57 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import {
+  ACCENT_INTENSITIES,
+  DEFAULT_ACCENT_INTENSITY,
+  DEFAULT_DENSITY,
   DEFAULT_THEME_PREFERENCE,
+  DENSITIES,
+  THEME_PREFERENCES,
   UI_STORAGE_KEY,
+  type AccentIntensity,
+  type Density,
   type ThemePreference,
 } from '@config/theme_config';
 
-interface UiState {
+/** The Appearance settings. Kept here (not in appSettingsStore) because the pre-paint script reads them. */
+export interface Appearance {
   themePreference: ThemePreference;
+  accentIntensity: AccentIntensity;
+  density: Density;
+}
+
+export const DEFAULT_APPEARANCE: Appearance = {
+  themePreference: DEFAULT_THEME_PREFERENCE,
+  accentIntensity: DEFAULT_ACCENT_INTENSITY,
+  density: DEFAULT_DENSITY,
+};
+
+interface UiState extends Appearance {
   navCollapsed: boolean;
   /** True once persisted state has loaded. Not persisted. */
   hydrated: boolean;
   setThemePreference: (preference: ThemePreference) => void;
+  setAccentIntensity: (intensity: AccentIntensity) => void;
+  setDensity: (density: Density) => void;
+  /** Restores theme, accent intensity, and density to their defaults. */
+  resetAppearance: () => void;
   toggleNav: () => void;
+}
+
+function oneOf<T extends string>(options: readonly T[], value: unknown, fallback: T): T {
+  return options.includes(value as T) ? (value as T) : fallback;
+}
+
+/** Reads stored UI state. Unknown values (e.g. an option that was removed) become the defaults. */
+export function readPersistedUi(persisted: unknown): Appearance & { navCollapsed: boolean } {
+  const p = (persisted ?? {}) as Partial<UiState>;
+  const d = DEFAULT_APPEARANCE;
+  return {
+    themePreference: oneOf(THEME_PREFERENCES, p.themePreference, d.themePreference),
+    accentIntensity: oneOf(ACCENT_INTENSITIES, p.accentIntensity, d.accentIntensity),
+    density: oneOf(DENSITIES, p.density, d.density),
+    navCollapsed: p.navCollapsed === true,
+  };
 }
 
 /**
@@ -23,16 +62,25 @@ interface UiState {
 export const useUiStore = create<UiState>()(
   persist(
     (set) => ({
-      themePreference: DEFAULT_THEME_PREFERENCE,
+      ...DEFAULT_APPEARANCE,
       navCollapsed: false,
       hydrated: false,
       setThemePreference: (themePreference) => set({ themePreference }),
+      setAccentIntensity: (accentIntensity) => set({ accentIntensity }),
+      setDensity: (density) => set({ density }),
+      resetAppearance: () => set(DEFAULT_APPEARANCE),
       toggleNav: () => set((s) => ({ navCollapsed: !s.navCollapsed })),
     }),
     {
       name: UI_STORAGE_KEY,
       storage: createJSONStorage(() => localStorage),
-      partialize: ({ themePreference, navCollapsed }) => ({ themePreference, navCollapsed }),
+      partialize: ({ themePreference, accentIntensity, density, navCollapsed }) => ({
+        themePreference,
+        accentIntensity,
+        density,
+        navCollapsed,
+      }),
+      merge: (persisted, current) => ({ ...current, ...readPersistedUi(persisted) }),
       skipHydration: true,
       onRehydrateStorage: () => () => useUiStore.setState({ hydrated: true }),
     },

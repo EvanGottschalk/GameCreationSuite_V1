@@ -1,7 +1,7 @@
 # App UI Architecture
 
 **Last updated:** 2026-11-29
-**Status:** **Shell implemented (Phase 1):** NavRail, the three section routes, the theme switcher, and the base primitives. **Workspace panels and layout presets implemented (Phase 2)** with placeholder panel content. **Projects, Create Project, Project Settings, and the Workspace project switcher implemented (Phase 3).** App settings content and real panel content are *planned*. This maps how every section, menu, and panel connects, based on `Plans/1 - Initial Development Plan.md`. Update it as the UI is built.
+**Status:** **Shell implemented (Phase 1):** NavRail, the three section routes, the theme switcher, and the base primitives. **Workspace panels and layout presets implemented (Phase 2)** with placeholder panel content. **Projects, Create Project, Project Settings, and the Workspace project switcher implemented (Phase 3).** **App Settings implemented (Phase 4).** Real panel content is *planned*. This maps how every section, menu, and panel connects, based on `Plans/1 - Initial Development Plan.md`. Update it as the UI is built.
 
 ---
 
@@ -33,7 +33,7 @@
 ### Placeholder behavior (until later phases)
 - **Workspace** panels show placeholders: their icon, what they will do, and the phase that builds them.
 - **Project cards** show a monogram instead of a cover image and "No assets yet" until assets exist (Phase 5).
-- **Settings → Appearance → Theme**: full labeled theme switcher. It shares state with the rail's switcher.
+- **Settings → AI providers** only reports whether each key is set on the server. The key is first checked with the provider when generation arrives (Phase 6). Anthropic is listed as Coming soon (Phase 6b).
 
 ## 2. Navigation Map
 
@@ -48,6 +48,7 @@ NavRail
  │                          │   │     Built-in presets · Your presets (radio; "Default" badge)
  │                          │   │     Save layout as… · Save changes to this preset* · Rename preset…* · Delete preset…*
  │                          │   │     Use as default · Reset to preset            (* user presets only)
+ │                          │   │     Manage layouts… ─► /settings?section=workspace
  │                          │   └─ Window menu ✅ ─► show/hide each panel type (checkbox items)
  │                          └─ Dock area ✅ (dockview panels, see §3)
  │                                ├─ Tab right-click: Float · Maximize · Close Others · Close
@@ -78,12 +79,19 @@ NavRail
  │                          ├─ Export (Coming soon: Web/PWA · iOS · Android, store-readiness checklist, .zip)
  │                          └─ Save bar (appears with unsaved changes): Discard · Save changes
  │
- └─ Settings ───────────► /settings  (App-wide)
-                            ├─ Appearance (theme, accent intensity, density)
-                            ├─ Workspace (default preset, manage saved presets)
-                            ├─ AI Providers (fal.ai connection status, default model per output type)
-                            ├─ Storage & Usage
-                            └─ About
+ └─ Settings ✅ ────────► /settings[?section=<id>]  (App-wide; tabs; every change saves at once)
+                            ├─ Appearance: Theme (Match system / Light / Dark) · Accent strength
+                            │   (Subtle / Standard / Vivid) · Density (Comfortable / Compact) · live Preview ·
+                            │   Reset appearance
+                            ├─ Workspace: Default layout (select) · Your presets (rename ✎ / delete 🗑 dialogs) ·
+                            │   Built-in list ("Default" / "In use" badges) · "Open Workspace"
+                            ├─ AI providers: per provider key status (Key found / No key / Couldn't check;
+                            │   Anthropic Coming soon) · Check again · Default model per output type
+                            │   (Image, Video loop; Sprite sheet + Skeletal animation Coming soon) ·
+                            │   Use recommended models
+                            ├─ Storage: space used in this browser (meter of ~5 MB) per area (Projects,
+                            │   Workspace layouts, App settings) · Reset workspace layouts… · Reset app settings…
+                            └─ About: version, mode, where data lives, built with
 ```
 
 ✅ If the user opens **Workspace** with no active project, it shows an empty state: "Open a project" (→ `/projects`) or "New project" (→ Create Project modal).
@@ -136,7 +144,7 @@ Panels never call each other directly. All connections go through the shared sto
   - **Minimal**: Generation only
   - **Playtest**: Device Preview (left, 72%), Asset Library over Inspector (right)
   - **Promote**: Reference Board, Generation (Promotional mode), Preview with Ad Composer
-- **User presets** are saved from the current layout via the Layout menu. They can be managed there, and in Settings → Workspace from Phase 4.
+- **User presets** are saved from the current layout via the Layout menu. They can be managed there and in Settings → Workspace ✅ (default layout, rename, delete; Settings → Storage resets them all).
 - The current layout auto-saves and is restored on reload. Switching presets replaces it.
 - The Layout button shows **modified** when the layout differs from the active preset. Window resizes don't count. **Reset to preset** discards the changes.
 - Deleting a preset leaves the dock as it is. If the deleted preset was the default, the default goes back to Generate.
@@ -146,6 +154,7 @@ Panels never call each other directly. All connections go through the shared sto
 - **Toasts**: job finished/failed, save confirmations, errors.
 - **Modals**: Create Project, Confirm Delete, Save Preset As, Upload.
 - **Theme**: toggled from the NavRail or Settings → Appearance. Applies instantly everywhere.
+- **Accent strength and density** ✅ (Settings → Appearance) apply instantly everywhere and before first paint on reload (`data-accent` / `data-density` on `<html>`). Compact density tightens spacing, control heights, the section header, rail tiles, and dock tab bars; text size is unchanged.
 
 ## 6. Responsive Behavior
 
@@ -155,6 +164,7 @@ Panels never call each other directly. All connections go through the shared sto
 
 ## 7. Change Log
 
+- 2026-11-29: Phase 4 built: App Settings with Appearance (theme, accent strength, density, preview), Workspace (default layout, rename/delete saved layouts), AI providers (key status, default models), Storage (usage, resets), and About. "Manage layouts…" added to the Layout menu. Tabs scroll sideways on narrow screens.
 - 2026-11-29: Phase 3 built: Projects grid/list with toolbar and card menus, Create Project modal, Project Settings (tabs + save bar), Workspace project switcher, Project Settings button, and empty/not-found states.
 - 2026-11-29: Phase 2 built: dockview Workspace, seven placeholder panels, the Layout and Window menus in the Workspace header, user presets, the "modified" marker, the tab right-click menu, and the empty-dock state.
 - 2026-11-29: Phase 1 built: NavRail (signal bar, compact mode, theme switcher, collapse), section headers and empty states, Settings → Appearance, `/ui-kit`.

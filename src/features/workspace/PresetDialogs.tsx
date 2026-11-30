@@ -78,7 +78,8 @@ function NameForm({ title, submitLabel, initialName, ignoreId, onSubmit, onClose
 export interface PresetDialogsProps {
   dialog: PresetDialog;
   onClose: () => void;
-  dock: DockController;
+  /** Needed only for "save" (it snapshots the dock). Settings → Workspace renames and deletes without one. */
+  dock?: DockController;
 }
 
 /** Save-as, rename, and delete dialogs for layout presets. */
@@ -86,7 +87,7 @@ export function PresetDialogs({ dialog, onClose, dock }: PresetDialogsProps) {
   const userPresets = useLayoutStore((s) => s.userPresets);
   if (!dialog) return null;
 
-  if (dialog.kind === 'save') {
+  if (dialog.kind === 'save' && dock) {
     return (
       <NameForm
         title={PRESET_DIALOG_TEXT.saveTitle}
@@ -103,6 +104,7 @@ export function PresetDialogs({ dialog, onClose, dock }: PresetDialogsProps) {
     );
   }
 
+  if (dialog.kind === 'save') return null;
   const preset = userPresets.find((p) => p.id === dialog.id);
   if (!preset) return null;
 

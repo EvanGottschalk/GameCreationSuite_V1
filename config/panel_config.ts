@@ -260,6 +260,7 @@ export const WORKSPACE_TEXT = {
   delete: 'Delete preset…',
   setDefault: 'Use as default',
   reset: 'Reset to preset',
+  manage: 'Manage layouts…', // Opens Settings → Workspace
   // Watermark shown when every panel is closed.
   emptyTitle: 'All panels are closed',
   emptyBody: 'Open one from the Window menu, or reset the layout.',

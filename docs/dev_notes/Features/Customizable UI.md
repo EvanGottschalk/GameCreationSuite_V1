@@ -1,6 +1,6 @@
 # Feature: Customizable UI
 
-**Status:** In progress. Phase 1 (shell, nav, themes, primitives) and Phase 2 (docking panels, layout presets) done 2026-11-29. Phase 3 (Projects, Project Settings, Workspace project switcher) built 2026-11-29. Phase 4 (App Settings) planned.
+**Status:** In progress. Phase 1 (shell, nav, themes, primitives) and Phase 2 (docking panels, layout presets) done 2026-11-29. Phase 3 (Projects, Project Settings, Workspace project switcher) done 2026-11-29. Phase 4 (App Settings: theme, accent strength, density, layout management) built 2026-11-29.
 **Source:** `App Initial Description.md` item 1
 
 ## Summary
@@ -9,7 +9,8 @@ An Adobe-style interface. A left nav column switches between app sections. The W
 ## Behavior
 - **Left nav:** Workspace, Projects, Settings (Costs & Revenue is added after V1). Collapsible. A theme toggle sits at the bottom.
 - **Workspace panels** (dockview) ✅: resize, rearrange, tab, split, float (tab right-click → Float), maximize, close, and reopen them from the Window menu.
-- **Layout presets** ✅: built-in presets are Generate (factory default), Review, Minimal, Playtest, and Promote. User presets can be saved, loaded, updated, renamed, deleted, and set as default. The current layout auto-saves and is restored on reload. A "modified" marker shows when the layout differs from its preset, and Reset brings the preset back.
+- **Layout presets** ✅: built-in presets are Generate (factory default), Review, Minimal, Playtest, and Promote. User presets can be saved, loaded, updated, renamed, deleted, and set as default. The current layout auto-saves and is restored on reload. A "modified" marker shows when the layout differs from its preset, and Reset brings the preset back. Settings → Workspace ✅ sets the default layout and renames or deletes saved ones ("Manage layouts…" in the Layout menu opens it); Settings → Storage can reset all layouts.
+- **Appearance** ✅ (Settings → Appearance): theme (Match system / Light / Dark), accent strength (Subtle / Standard / Vivid), and density (Comfortable / Compact). Changes apply instantly and are restored before first paint on reload.
 - **Projects** ✅: grid or list view with name, description, cover (a monogram placeholder until assets exist in Phase 5), game type, tags, Platform Focus badge, asset count ("No assets yet" until Phase 5), and last-edited time. Search, sort (last edited, newest, name), and a "Show archived" filter. **Edit** opens the project in the Workspace. The ⋯ menu has Project settings, Duplicate, Archive/Restore, and Delete (confirmed).
 - **Create Project** ✅: name (required), description, game type (2D; 3D shown as Coming soon), Platform Focus (required, no default), and tags. Creating opens the project in the Workspace.
 - **Workspace header** ✅: project switcher (name menu, plus "All projects") and a Project Settings button. `/workspace` without `?project=` opens the last project. With no project, it shows "No project open"; with an unknown id, "Project not found".

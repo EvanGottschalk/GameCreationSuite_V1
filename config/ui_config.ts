@@ -30,18 +30,11 @@ export const THEME_SWITCHER_TEXT = {
 };
 
 // ─── Section text ──────────────────────────────────────────────────────────────
-// Used by the Workspace and Settings pages.
+// Used by the Workspace page. Projects text lives in config/projects_config.ts; Settings text in
+// config/app_settings_config.ts.
 export const SECTION_TEXT = {
-  // Projects text lives in config/projects_config.ts (PROJECTS_TEXT, WORKSPACE_PROJECT_TEXT).
   workspace: {
     title: 'Workspace',
-  },
-  settings: {
-    title: 'Settings',
-    intro: 'These settings apply to the whole app. Project settings live inside each project.',
-    appearanceTitle: 'Appearance',
-    themeLabel: 'Theme',
-    themeHelp: 'Match system follows your device setting.',
   },
 };
 
