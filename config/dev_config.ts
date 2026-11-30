@@ -6,6 +6,10 @@ export const DEV_SERVER_PORT = 3000;
 // Base URL Playwright e2e tests run against. Used by playwright.config.ts.
 export const E2E_BASE_URL = `http://localhost:${DEV_SERVER_PORT}`;
 
+// Parallel e2e workers. Capped because the game tests (Phase 7) run Phaser in two iframes at once,
+// and more workers made the one dev server answer too slowly for other tests' waits.
+export const E2E_WORKERS = 4;
+
 // Max time (ms) Playwright waits for the dev server to boot. Used by playwright.config.ts.
 export const E2E_WEB_SERVER_TIMEOUT_MS = 120_000;
 

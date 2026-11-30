@@ -1,6 +1,6 @@
 # Feature: Full Mobile Native and Web App Functionality
 
-**Status:** In progress (V1, Plan 1 Phases 3, 7, 8). Phase 3 built 2026-11-29: projects store `gameType` (2D; 3D Coming soon) and `platformFocus` (chosen at creation, changeable in Project Settings → Platforms, shown as a card badge). The per-focus defaults are in `config/game_platform_config.ts` (`PLATFORM_FOCUS_DEFAULTS`), ready for the Device Preview (Phase 7) and Export (Phase 8).
+**Status:** In progress (V1, Plan 1 Phases 3, 7, 8). **Phase 7 built 2026-11-30:** every 2D project has a playable starter game at `/play/<projectId>` built from its own assets, the Device Preview panel (phone + desktop window), mobile and desktop UI profiles (editable in Project Settings → Platforms), and hot reload when assets change. Export and the store checklist (including screenshot capture) are Phase 8. Phase 3 built 2026-11-29: projects store `gameType` (2D; 3D Coming soon) and `platformFocus` (chosen at creation, changeable in Project Settings → Platforms, shown as a card badge). The per-focus defaults are in `config/game_platform_config.ts` (`PLATFORM_FOCUS_DEFAULTS`), ready for the Device Preview (Phase 7) and Export (Phase 8).
 **Source:** `App Initial Description.md` item 3
 
 ## Summary
@@ -19,11 +19,18 @@ Every game made with the suite works fully on desktop and mobile, with a UI tune
   - Store-readiness checklist: icons, splash, privacy policy URL, permissions, version numbers, screenshots, and feature graphics (from the Device Preview or generated as Store Listing Art; see `Features/Promotional Materials.md`).
 - **After V1:** automated signing, cloud builds, and submission to App Store Connect / Google Play Console.
 
+## The starter game (Phase 7)
+- A top-down collect game: the best **Character** is the player, **Items** are collectibles (score goes up and they respawn), **Objects** are obstacles, and the best **Setting** is the background. "Best" means generated before uploaded, then newest. Only game-purpose images with a category are used; anything missing is drawn as a simple shape, so the game always runs. Gameplay itself is written by AI after V1 (`Features/AI Gameplay Coding.md`).
+- **Mobile profile:** on-screen joystick (or tap to move), larger controls, HUD kept clear of notches and home bars, orientation lock with a "rotate your device" screen. **Desktop profile:** keyboard (WASD or arrows) or click to move, denser HUD. Defaults follow Platform Focus; each value can be changed per project in Project Settings → Platforms → Game UI profiles.
+- **Device Preview** (Playtest layout): Both / Phone / Desktop. Phone sizes are generic iPhone-size and Android-size presets with real safe areas and a drawn notch, plus rotate. Desktop windows come in 1280×720 to 1920×1080 with browser-style chrome. Frames scale to fit (the percentage is shown under each), and there's reload and open-in-new-tab. The default order follows Platform Focus. Choices are remembered per project.
+- **Hot reload:** when assets, categories, or profiles change, the Workspace rewrites the manifest, and running games (preview frames and open /play tabs) restart their scene with it. The page doesn't reload.
+
 ## Implementation Notes
-- Games are HTML5 web builds served at `/play/<projectId>`. They load assets from a generated `manifest.json`.
-- `?profile=mobile|desktop` forces a UI profile, which the previews use.
-- Device presets, profile defaults, export targets, and checklist items live in `config/game_platform_config.ts`.
-- See `App Software Architecture.md` §8b.
+- Games are HTML5 builds served at `/play/<projectId>`, which load `/play/<projectId>/manifest.json`. The manifest is built in the browser from the asset records (`src/lib/game/manifest.ts`), written with `PUT /api/play/<projectId>/manifest`, and checked on the server (every file must be an image of that project, served from `/api/files`).
+- `?profile=mobile|desktop` forces a UI profile and `&safe=top,right,bottom,left` passes the device's safe areas. The previews use both, because an iframe has no real notch.
+- Templates sit behind a registry (`src/game/registry.ts`, `GAME_TEMPLATE_FOR_TYPE`). Each template only gets a manifest and a profile, so Phase 8 can bundle it on its own. V1: `phaser2d` (Phaser 4).
+- Profile options and defaults are in `config/game_platform_config.ts`; templates, manifest, game tuning, and Device Preview presets are in `config/game_config.ts`.
+- See `App Software Architecture.md` §0 "Game build and Device Preview".
 
 ## Game Type
 - Chosen per project at creation: **2D** (Phaser template, V1) or **3D** (Three.js/Babylon.js, "Coming Soon").

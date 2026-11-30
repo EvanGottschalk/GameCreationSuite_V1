@@ -321,6 +321,7 @@ export const COPY_SYSTEM_PROMPT = [
   'Write in plain, vivid language with concrete details from the game. Avoid clichés such as “epic adventure awaits” and empty superlatives.',
   'Use only facts given about the game; never invent features, prices, ratings, awards, or release dates.',
   'Reply with the copy only: no preamble, no notes about your choices.',
+  'Write plain text without Markdown: no asterisks, pound signs, or other formatting marks. Headings are plain lines.',
 ].join('\n');
 
 // Prompt sections for ad copy (joined with blank lines; empty ones left out).

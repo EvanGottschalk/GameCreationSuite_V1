@@ -1,7 +1,26 @@
 import { z } from 'zod';
 import { CATEGORY_LIMITS, DEFAULT_CATEGORY_ID } from '@config/asset_categories_config';
-import { GAME_TYPE_IDS, PLATFORM_FOCUS_IDS } from '@config/game_platform_config';
+import {
+  DESKTOP_CONTROL_IDS,
+  GAME_TYPE_IDS,
+  MOBILE_CONTROL_IDS,
+  ORIENTATION_IDS,
+  PLATFORM_FOCUS_IDS,
+  UI_SIZE_IDS,
+} from '@config/game_platform_config';
 import { PROJECT_LIMITS } from '@config/projects_config';
+
+export const mobileProfileSchema = z.object({
+  orientation: z.enum(ORIENTATION_IDS),
+  controls: z.enum(MOBILE_CONTROL_IDS),
+  size: z.enum(UI_SIZE_IDS),
+  safeArea: z.boolean(),
+});
+export const desktopProfileSchema = z.object({
+  orientation: z.enum(ORIENTATION_IDS),
+  controls: z.enum(DESKTOP_CONTROL_IDS),
+  size: z.enum(UI_SIZE_IDS),
+});
 
 export const customCategorySchema = z.object({
   id: z.string().min(1),
@@ -18,6 +37,10 @@ export const projectSettingsSchema = z.object({
   customCategories: z.array(customCategorySchema),
   /** Output kind → model id. Filled in by the model picker (Phase 6). */
   modelOverrides: z.record(z.string(), z.string()),
+  /** The game's UI profiles; unset values follow the Platform Focus (Phase 7). */
+  gameProfiles: z
+    .object({ mobile: mobileProfileSchema.partial(), desktop: desktopProfileSchema.partial() })
+    .default({ mobile: {}, desktop: {} }),
 });
 export type ProjectSettings = z.infer<typeof projectSettingsSchema>;
 
@@ -61,6 +84,7 @@ export function defaultProjectSettings(): ProjectSettings {
     categoryOverrides: {},
     customCategories: [],
     modelOverrides: {},
+    gameProfiles: { mobile: {}, desktop: {} },
   };
 }
 

@@ -8,7 +8,7 @@ import {
   SITE_TITLE_TEMPLATE,
   SITE_URL,
 } from '@config/site_metadata';
-import { NavRail } from '@/components/shell/NavRail';
+import { AppChrome } from '@/components/shell/AppChrome';
 import { UiSync } from '@/components/shell/UiSync';
 import { ToastViewport } from '@/components/ui/Toast';
 import { cn } from '@/lib/cn';
@@ -53,10 +53,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       </head>
       <body>
         <UiSync />
-        <div className="flex h-dvh overflow-hidden">
-          <NavRail />
-          <main className="flex min-w-0 flex-1 flex-col overflow-hidden">{children}</main>
-        </div>
+        <AppChrome>{children}</AppChrome>
         <ToastViewport />
       </body>
     </html>

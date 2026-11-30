@@ -172,7 +172,7 @@ export const PROJECT_SETTINGS_TEXT = {
   platforms: {
     focusLabel: 'Platform focus',
     defaultsHeading: 'What this sets up',
-    later: 'App name, bundle IDs, icons, and orientation settings arrive with export in Phase 8.',
+    later: 'App name, bundle IDs, icons, and splash screens arrive with export in Phase 8.',
   },
   export: {
     body: 'Export to the web, iOS, and Android arrives in Phase 8, along with a store-readiness checklist.',

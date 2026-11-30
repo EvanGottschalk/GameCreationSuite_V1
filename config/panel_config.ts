@@ -81,7 +81,6 @@ export const PANELS: Record<PanelId, PanelMeta> = {
     title: 'Device Preview',
     icon: 'devicePreview',
     purpose: 'Play the game on an on-screen phone and desktop window.',
-    arrives: 'Arrives in Phase 7',
     minWidth: 320,
     minHeight: 240,
   },

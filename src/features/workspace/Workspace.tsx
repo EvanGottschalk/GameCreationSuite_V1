@@ -16,6 +16,7 @@ import { CreateProjectDialog } from '@/features/projects/CreateProjectDialog';
 import { useProjectStore } from '@/features/projects/projectStore';
 import { useAssetStore } from '@/features/assets/assetStore';
 import { useGenerationPoller } from '@/features/generation/hooks';
+import { useGameManifestSync } from '@/features/play/manifestSync';
 import { useLayoutStore } from './layoutStore';
 import { WorkspaceProjectContext } from './WorkspaceProjectContext';
 import { PANEL_COMPONENTS } from './panelRegistry';
@@ -87,6 +88,8 @@ export function Workspace() {
   const [creating, setCreating] = useState(false);
   // Generations keep running (and are checked) whichever panels are open.
   useGenerationPoller();
+  // The project's game follows its assets (Device Preview and /play).
+  useGameManifestSync(current.status === 'ready' ? current.project : null);
 
   useEffect(() => {
     void useLayoutStore.persist.rehydrate();

@@ -7,19 +7,13 @@ import { InspectorPanel } from '@/features/assets/panels/InspectorPanel';
 import { PreviewPanel } from '@/features/assets/panels/PreviewPanel';
 import { ReferenceBoardPanel } from '@/features/assets/panels/ReferenceBoardPanel';
 import { GenerationPanel } from '@/features/generation/GenerationPanel';
-import { PanelPlaceholder } from './panels/PanelPlaceholder';
+import { DevicePreviewPanel } from '@/features/preview/DevicePreviewPanel';
+
+// Every panel is real since Phase 7. Panels added in later plans can use PanelPlaceholder
+// (./panels/PanelPlaceholder.tsx) until they're built.
 
 type PanelProps = IDockviewPanelProps<NonNullable<PresetStep['params']>>;
 type PanelComponent = FunctionComponent<PanelProps>;
-
-/** A placeholder for a panel whose content arrives in a later phase. */
-function placeholderFor(id: PanelId): PanelComponent {
-  function Placeholder({ params }: PanelProps) {
-    return <PanelPlaceholder id={id} params={params} />;
-  }
-  Placeholder.displayName = `${id}Panel`;
-  return Placeholder;
-}
 
 /** The Generation panel. A preset's `mode` is applied once, then removed from the panel's params. */
 function GenerationPanelView({ params, api }: PanelProps) {
@@ -39,5 +33,5 @@ export const PANEL_COMPONENTS: Record<PanelId, PanelComponent> = {
   preview: PreviewPanel,
   inspector: InspectorPanel,
   categoryGuide: CategoryGuidePanel,
-  devicePreview: placeholderFor('devicePreview'),
+  devicePreview: DevicePreviewPanel,
 };

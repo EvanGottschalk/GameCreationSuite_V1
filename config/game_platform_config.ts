@@ -84,6 +84,79 @@ export const PLATFORM_FOCUS_DEFAULTS: Record<
   },
 };
 
+// ─── Game UI profiles ──────────────────────────────────────────────────────────
+// The running game (Phase 7) uses the mobile profile on phones and the desktop profile on
+// computers. Each project can change its profiles (Project Settings → Platforms); unset values
+// come from the defaults for its Platform Focus.
+export const UI_PROFILE_IDS = ['mobile', 'desktop'] as const;
+export type UiProfileId = (typeof UI_PROFILE_IDS)[number];
+
+export const MOBILE_CONTROL_IDS = ['joystick', 'tap'] as const;
+export const DESKTOP_CONTROL_IDS = ['keyboard', 'mouse'] as const;
+export const ORIENTATION_IDS = ['portrait', 'landscape'] as const;
+export const UI_SIZE_IDS = ['compact', 'standard', 'large'] as const;
+export type UiSizeId = (typeof UI_SIZE_IDS)[number];
+
+export interface MobileProfile {
+  /** Locked orientation; the other one shows a "rotate your device" screen. */
+  orientation: (typeof ORIENTATION_IDS)[number];
+  controls: (typeof MOBILE_CONTROL_IDS)[number];
+  /** Size of touch controls and the HUD. */
+  size: UiSizeId;
+  /** Keep the HUD and controls clear of notches and home indicators. */
+  safeArea: boolean;
+}
+
+export interface DesktopProfile {
+  orientation: (typeof ORIENTATION_IDS)[number];
+  controls: (typeof DESKTOP_CONTROL_IDS)[number];
+  /** Size of the HUD (desktop HUDs are denser). */
+  size: UiSizeId;
+}
+
+export interface UiProfiles {
+  mobile: MobileProfile;
+  desktop: DesktopProfile;
+}
+
+export const UI_PROFILE_DEFAULTS: Record<PlatformFocusId, UiProfiles> = {
+  mobile_first: {
+    mobile: { orientation: 'portrait', controls: 'joystick', size: 'large', safeArea: true },
+    desktop: { orientation: 'portrait', controls: 'keyboard', size: 'standard' },
+  },
+  web_first: {
+    mobile: { orientation: 'landscape', controls: 'joystick', size: 'standard', safeArea: true },
+    desktop: { orientation: 'landscape', controls: 'keyboard', size: 'compact' },
+  },
+};
+
+// How much each size scales touch controls and the HUD.
+export const UI_SIZE_SCALE: Record<UiSizeId, number> = { compact: 0.8, standard: 1, large: 1.3 };
+
+export const UI_PROFILE_TEXT = {
+  heading: 'Game UI profiles',
+  intro:
+    'How the running game adapts to phones and computers. Defaults follow the Platform Focus; change any of them for this project.',
+  profiles: { mobile: 'Phones (mobile profile)', desktop: 'Computers (desktop profile)' },
+  orientationLabel: 'Orientation',
+  controlsLabel: 'Controls',
+  sizeLabel: 'Control and HUD size',
+  safeAreaLabel: 'Keep clear of notches and home bars',
+  useDefault: (value: string) => `Default (${value})`,
+  values: {
+    portrait: 'Portrait',
+    landscape: 'Landscape',
+    joystick: 'On-screen joystick',
+    tap: 'Tap to move',
+    keyboard: 'Keyboard (WASD or arrows)',
+    mouse: 'Click to move',
+    compact: 'Compact',
+    standard: 'Standard',
+    large: 'Large',
+  },
+  reset: 'Use the defaults',
+};
+
 // Plain-language labels for the defaults above. Used by Project Settings → Platforms.
 export const PLATFORM_DEFAULT_LABELS = {
   previewOrder: 'Preview shows first',

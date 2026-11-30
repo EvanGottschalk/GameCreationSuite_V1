@@ -33,6 +33,7 @@ import { resolveCategories } from '../categories';
 import { platformFocusOptions } from '../CreateProjectDialog';
 import { useProjectStore } from '../projectStore';
 import { CategoriesSection, customCategoryErrors } from './CategoriesSection';
+import { GameProfilesSection } from './GameProfilesSection';
 
 const text = PROJECT_SETTINGS_TEXT;
 
@@ -232,6 +233,13 @@ function SettingsForm({ project }: { project: Project }) {
               </dd>
             </dl>
           </div>
+          <GameProfilesSection
+            focus={draft.platformFocus}
+            profiles={draft.settings.gameProfiles}
+            onChange={(gameProfiles) =>
+              setDraft({ ...draft, settings: { ...draft.settings, gameProfiles } })
+            }
+          />
           <Note>{text.platforms.later}</Note>
         </Section>
       );

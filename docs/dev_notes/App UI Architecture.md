@@ -1,7 +1,7 @@
 # App UI Architecture
 
 **Last updated:** 2026-11-30
-**Status:** **Shell implemented (Phase 1):** NavRail, the three section routes, the theme switcher, and the base primitives. **Workspace panels and layout presets implemented (Phase 2)** with placeholder panel content. **Projects, Create Project, Project Settings, and the Workspace project switcher implemented (Phase 3).** **App Settings implemented (Phase 4).** **Reference Board, Asset Library, Preview, Inspector, Category Guide, and the Generation panel's reference summary implemented (Phase 5).** **Generation panel (game assets) implemented (Phase 6).** Promotional mode (Phase 6b) and Device Preview content are *planned*. This maps how every section, menu, and panel connects, based on `Plans/1 - Initial Development Plan.md`. Update it as the UI is built.
+**Status:** **Shell implemented (Phase 1):** NavRail, the three section routes, the theme switcher, and the base primitives. **Workspace panels and layout presets implemented (Phase 2)** with placeholder panel content. **Projects, Create Project, Project Settings, and the Workspace project switcher implemented (Phase 3).** **App Settings implemented (Phase 4).** **Reference Board, Asset Library, Preview, Inspector, Category Guide, and the Generation panel's reference summary implemented (Phase 5).** **Generation panel (game assets) implemented (Phase 6).** **Promotional mode and the Ad Composer implemented (Phase 6b).** **Device Preview, the /play game page, and Project Settings → Platforms → Game UI profiles implemented (Phase 7).** This maps how every section, menu, and panel connects, based on `Plans/1 - Initial Development Plan.md`. Update it as the UI is built.
 
 ---
 
@@ -33,7 +33,8 @@
 ### Placeholder behavior (until later phases)
 - **Workspace** panels show placeholders: their icon, what they will do, and the phase that builds them.
 - **Project cards** ✅ show the cover image chosen in the Inspector (else a monogram) and the asset count ("No assets yet" when empty).
-- **Generation panel** works for game assets (Phase 6); its Promotional mode arrives in Phase 6b. **Device Preview** is a placeholder until Phase 7.
+- **Generation panel** works for game assets (Phase 6) and promotional materials (Phase 6b, toolbar switch). **Device Preview** runs the project's game (Phase 7). No panel is a placeholder any more.
+- **/play/<projectId>** (Phase 7) is shown without the nav rail (`BARE_ROUTE_PREFIXES`, `AppChrome`), because the game fills the window.
 - **Settings → AI providers** only reports whether each provider's keys are set on the server: fal.ai and Cloudflare Workers AI (which needs an account ID and a token). Keys are checked with the provider on the first generation. Anthropic is listed as Coming soon (Phase 6b). Every model picker (Generation panel, Settings, Project Settings) groups models by provider.
 
 ## 2. Navigation Map
@@ -118,7 +119,7 @@ Panels are registered in `panelRegistry`, and their metadata is in `config/panel
 | **Preview** | Large view of the selected or newly generated asset. For promo images it opens the **Ad Composer**, which puts headline, tagline, and CTA text over the image using layout templates and exports PNG/JPG | selected asset, Ad Copy assets | new composed promo assets |
 | **Inspector** | Metadata, tags, category, details, **Consistency** (pinned references; "Pin the ticked items"; Regenerate), and **Made from** (inputs, model, Show prompt) of the selected asset | selected asset | asset metadata, `selectionStore` and the Generation draft (Regenerate) |
 | **Category Guide** | Lists categories and their AI-facing descriptions; edit project overrides | categories | project categories |
-| **Device Preview** | Runs the game in an **on-screen smartphone** (device picker, rotate, zoom-to-fit, reload) and an **on-screen desktop window** (resolution presets, resizable), side by side or tabbed. The default order follows Platform Focus | project game build, `uiProfiles` | — (screenshots → store-readiness checklist) |
+| **Device Preview** ✅ | Runs the game in an **on-screen smartphone** (device picker, rotate, reload) and an **on-screen desktop window** (window-size presets), both or one at a time (Both / Phone / Desktop). Frames always zoom to fit and show their scale. The default order follows Platform Focus; open in a new tab | project game manifest, UI profiles | — (screenshot capture → store checklist in Phase 8) |
 
 *After V1:* a **Code** panel (AI gameplay coding): a chat with Claude plus a code view, connected to the Device Preview, which reloads whenever the code changes.
 
