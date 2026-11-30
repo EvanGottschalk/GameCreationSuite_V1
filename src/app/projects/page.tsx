@@ -1,15 +1,9 @@
 import type { Metadata } from 'next';
-import { SECTION_TEXT } from '@config/ui_config';
-import { SectionHeader } from '@/components/shell/SectionHeader';
-import { NewProjectButton, ProjectsEmpty } from './ProjectsEmpty';
+import { PROJECTS_TEXT } from '@config/projects_config';
+import { ProjectsView } from '@/features/projects/ProjectsView';
 
-export const metadata: Metadata = { title: SECTION_TEXT.projects.title };
+export const metadata: Metadata = { title: PROJECTS_TEXT.title };
 
 export default function ProjectsPage() {
-  return (
-    <>
-      <SectionHeader title={SECTION_TEXT.projects.title} actions={<NewProjectButton size="sm" />} />
-      <ProjectsEmpty />
-    </>
-  );
+  return <ProjectsView />;
 }

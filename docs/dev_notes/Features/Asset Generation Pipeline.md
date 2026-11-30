@@ -1,6 +1,6 @@
 # Feature: Asset Generation Pipeline
 
-**Status:** Planned (V1, Plan 1 Phases 5, 6, 6b)
+**Status:** Planned (V1, Plan 1 Phases 5, 6, 6b). Groundwork from Phase 3: the four built-in categories and their AI descriptions are in `config/asset_categories_config.ts`, and each project can already override those descriptions, add custom categories, and pick a default category (Project Settings → Categories / Generation). `resolveCategories()` in `src/features/projects/categories.ts` returns what the Prompt Builder should use.
 **Source:** `App Initial Description.md` item 2
 
 ## Summary

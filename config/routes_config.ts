@@ -8,6 +8,15 @@ export const ROUTES = {
   uiKit: '/ui-kit', // Internal component gallery for design review (not in the nav)
 } as const;
 
+// Query parameter that names the open project on /workspace.
+export const PROJECT_QUERY_PARAM = 'project';
+
+// Links that depend on a project. Used by src/features/projects/* and the Workspace header.
+export const projectRoutes = {
+  workspace: (id: string) => `${ROUTES.workspace}?${PROJECT_QUERY_PARAM}=${encodeURIComponent(id)}`,
+  settings: (id: string) => `${ROUTES.projects}/${encodeURIComponent(id)}/settings`,
+};
+
 // Where `/` sends the user. Used by src/app/page.tsx.
 export const DEFAULT_ROUTE = ROUTES.workspace;
 

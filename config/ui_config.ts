@@ -29,22 +29,12 @@ export const THEME_SWITCHER_TEXT = {
   },
 };
 
-// ─── Section placeholders (Phase 1) ────────────────────────────────────────────
-// Used by src/app/workspace|projects|settings/page.tsx until those phases are built.
+// ─── Section text ──────────────────────────────────────────────────────────────
+// Used by the Workspace and Settings pages.
 export const SECTION_TEXT = {
+  // Projects text lives in config/projects_config.ts (PROJECTS_TEXT, WORKSPACE_PROJECT_TEXT).
   workspace: {
     title: 'Workspace',
-    emptyTitle: 'No project open',
-    emptyBody: 'Open a project to arrange its panels here, or start a new one.',
-    primaryAction: 'Open a project',
-    secondaryAction: 'New project',
-  },
-  projects: {
-    title: 'Projects',
-    emptyTitle: 'No projects yet',
-    emptyBody:
-      'Create your first game project. You can choose 2D or 3D and mobile first or web first.',
-    primaryAction: 'New project',
   },
   settings: {
     title: 'Settings',
@@ -53,12 +43,6 @@ export const SECTION_TEXT = {
     themeLabel: 'Theme',
     themeHelp: 'Match system follows your device setting.',
   },
-};
-
-// Notice shown when a button leads to a section that isn't built yet. Used by section pages.
-export const COMING_SOON_TOAST = {
-  title: 'Not built yet',
-  body: 'Projects arrive in Phase 3.',
 };
 
 // ─── Primitives ────────────────────────────────────────────────────────────────

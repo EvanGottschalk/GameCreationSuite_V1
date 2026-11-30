@@ -1,6 +1,6 @@
 # 1 - Initial Development Plan
 
-**Status:** Approved by the lead (2026-11-28). In progress. Phases 0–1 done (look approved 2026-11-29). Phase 2 built (2026-11-29), awaiting the lead's review.
+**Status:** Approved by the lead (2026-11-28). In progress. Phases 0–2 done (approved 2026-11-29). Phase 3 built (2026-11-29), awaiting the lead's review.
 **Created:** 2026-11-28
 **Source of requirements:** `docs/dev_notes/App Initial Description.md` (items 1–3. Item 4 is deferred to after V1; see §9)
 **Updated:** 2026-11-28. Added item 3 (Full Mobile Native and Web App Functionality) as Phases 7–8. Recorded item 4 (Costs & Revenue) as post-V1 work. Recorded the game type (2D/3D per project) and AI gameplay coding (Claude, after V1) decisions. Added promotional materials (ads, commercials) to the Asset Generation Pipeline as Phase 6b.
@@ -69,7 +69,7 @@ Each phase ends with a working, runnable app, updated docs, and a short check-in
 
 **Done when:** you can move between the three sections, the theme toggle works, and the look is approved by the lead.
 
-### Phase 2 — Workspace Panel System & Layout Presets ✅ Built (2026-11-29). Awaiting the lead's review
+### Phase 2 — Workspace Panel System & Layout Presets ✅ Done (2026-11-29; approved by the lead)
 *Notes: Uses `dockview-react` 8.x. The registry is `panelRegistry.tsx` (components only; titles, icons, and min sizes live in config). A **Device Preview** placeholder was added now so the Playtest preset works; its content comes in Phase 7. Presets live in the Workspace header as a **Layout** menu next to the **Window** menu. Extras: "Save changes to this preset" for user presets, a "modified" marker when the layout differs from its preset (ignoring window resizes), and a tab right-click menu (Float, Maximize, Close Others, Close). "Reset" reloads the active preset; with every panel closed, the dock offers "Reset layout". The "no project open" gate moves to Phase 3, when projects exist. `src/app/workspace/WorkspaceEmpty.tsx` is kept for it.*
 - Add dockview to `/workspace`. Panels can be resized, rearranged, docked as tabs, split, floated, and closed or reopened.
 - **Panel registry** (`src/features/workspace/panelRegistry.ts`): maps a panel type ID to its component, title, icon, and default size. Panel metadata lives in `config/panel_config.ts`.
@@ -85,7 +85,8 @@ Each phase ends with a working, runnable app, updated docs, and a short check-in
 
 **Done when:** a custom layout survives a reload, and presets can be switched.
 
-### Phase 3 — Projects Section
+### Phase 3 — Projects Section ✅ Built (2026-11-29). Awaiting the lead's review
+*Notes: Data is validated with **zod** (`src/lib/schemas/project.ts`) and stored by `localProjectRepository` behind the `ProjectRepository` interface. Unreadable stored entries are skipped (with a toast) but kept, never deleted. **Cover image:** a monogram placeholder until assets exist; choosing a cover asset comes with Phase 5 (`coverAssetId` is already on the model). **Asset counts:** "No assets yet" until Phase 5. **Categories** config (`config/asset_categories_config.ts`, with the AI descriptions) was created now because Project Settings needs it; Phase 5 reuses it. **Provider/model overrides:** the field exists (`settings.modelOverrides`); the picker comes with the model catalog in Phase 6. Project Settings → Export is shown as Coming soon (Phase 8). Game type is fixed after creation (shown read-only). New primitives: `ChoiceCards`, `TagInput`, `Menu` icon trigger, wide `Modal`.*
 - Project model: name, description, cover image, genre/tags, created/updated dates, asset counts, project settings.
 - `/projects`: list/grid view showing the name and key details, plus search, sort, and Create / Duplicate / Archive / Delete actions.
 - **Edit** sets the project as active and opens it in `/workspace` (`/workspace?project=<id>`). The Workspace header shows the active project and has a project switcher.

@@ -1,9 +1,9 @@
 # App Software Architecture
 
 **Last updated:** 2026-11-29
-**Status:** **Phases 0–2 implemented** (scaffold; app shell, theming, navigation, UI primitives; Workspace docking panels and layout presets). Everything else is *planned*. This document describes the target architecture from `Plans/1 - Initial Development Plan.md`. Update it as each phase is built, and mark sections **Implemented** once they are.
+**Status:** **Phases 0–3 implemented** (scaffold; app shell, theming, navigation, UI primitives; Workspace docking panels and layout presets; Projects, Project Settings, and the Workspace project switcher). Everything else is *planned*. This document describes the target architecture from `Plans/1 - Initial Development Plan.md`. Update it as each phase is built, and mark sections **Implemented** once they are.
 
-## 0. Current Implementation (Phases 0–2)
+## 0. Current Implementation (Phases 0–3)
 
 | Item | Detail |
 |---|---|
@@ -14,9 +14,11 @@
 | Lint / format | ESLint 10 flat config (`eslint.config.mjs`: next core-web-vitals + next typescript + prettier), Prettier (`.prettierrc.json`) |
 | Tests | Vitest 5 (`vitest.config.ts`, `tests/unit/`), Playwright (`playwright.config.ts`, `tests/e2e/`, Chromium; starts and stops the dev server itself) |
 | Path aliases | `@/*` → `src/*`, `@config/*` → `config/*` (in `tsconfig.json` and `vitest.config.ts`) |
-| Config files in use | `config/site_metadata.ts` (layout metadata), `config/theme_config.ts` (color tokens per mode, radii, motion, storage key, `data-theme`/`data-nav` attributes), `config/routes_config.ts` (routes, nav items), `config/ui_config.ts` (shell sizes, all UI strings), `config/panel_config.ts` (panel types, built-in presets, dock sizes/theme, Workspace text, layout storage key), `config/dev_config.ts` (dev port, e2e settings, Next dev indicator position) |
+| Config files in use | `config/site_metadata.ts` (layout metadata), `config/theme_config.ts` (color tokens per mode, radii, motion, storage key, `data-theme`/`data-nav` attributes), `config/routes_config.ts` (routes, nav items), `config/ui_config.ts` (shell sizes, all UI strings), `config/panel_config.ts` (panel types, built-in presets, dock sizes/theme, Workspace text, layout storage key), `config/projects_config.ts` (project storage keys, limits, sorts, all Projects / Create Project / Project Settings / Workspace-project text), `config/game_platform_config.ts` (game types with availability, Platform Focus options and their defaults), `config/asset_categories_config.ts` (built-in categories with AI descriptions, limits), `config/dev_config.ts` (dev port, e2e settings, Next dev indicator position) |
 | State | Zustand: `src/stores/uiStore.ts` (theme preference + nav collapsed, persisted to localStorage key `gcs-ui`, `skipHydration` + rehydrate in `UiSync`), `src/stores/toastStore.ts`, `src/features/workspace/layoutStore.ts` (current layout, active/default preset, user presets; localStorage key `gcs-workspace`, versioned) |
 | Docking | `dockview-react` 8.x (Workspace panels) |
+| Validation | `zod` 4.x (`src/lib/schemas/`; shared with the server API in Phase 9) |
+| Projects data | `src/lib/repositories/ProjectRepository.ts` (async interface) + `localProjectRepository.ts` (localStorage key `gcs-projects`, versioned document) ; `src/features/projects/projectStore.ts` (Zustand cache + `activeProjectId`, persisted to `gcs-active-project`) |
 | Icons | `lucide-react` |
 | Fonts | `next/font/google`: Sora (display) and Instrument Sans (body) in `src/app/fonts.ts`. **Config-paradigm exception:** next/font requires literal options at the call site |
 | Excluded | `config/EXAMPLE - *.ts` is excluded from tsc, ESLint, and Prettier (reference files from another project) |
@@ -24,7 +26,7 @@
 
 **Scripts:** `dev`, `build`, `start`, `lint`, `typecheck`, `format`, `format:check`, `test` (Vitest), `test:watch`, `test:e2e` (Playwright).
 
-**Routes today:** `/` → redirects to `/workspace`. `/workspace` has the docking panels (placeholder panel content). `/projects` and `/settings` exist (empty states until Phases 3–4). `/ui-kit` is an internal gallery of every primitive for design review and isn't in the nav.
+**Routes today:** `/` → redirects to `/workspace`. `/workspace[?project=<id>]` shows the open project's docking panels (placeholder panel content). `/projects` lists projects. `/projects/<id>/settings` is Project Settings (dynamic route, client-rendered from the repository). `/settings` has Appearance only until Phase 4. `/ui-kit` is an internal gallery of every primitive for design review and isn't in the nav.
 
 ### Theming pipeline (Phase 1)
 1. `config/theme_config.ts` defines color tokens per mode (`light`, `dark`), radii, and motion. `config/ui_config.ts` `SHELL` defines shell sizes.
@@ -49,6 +51,15 @@
 - `panelRegistry.tsx` (panel id → component; placeholders for now), `panels/PanelPlaceholder.tsx`, `panelIcons.ts` (config icon key → lucide icon), `WorkspaceToolbar.tsx` (Layout + Window menus), `PresetDialogs.tsx` (save as / rename / delete).
 - **Dock theme:** `.gcs-dock` in `globals.css` maps dockview's `--dv-*` variables to `--gcs-*` tokens, so it follows light/dark automatically. Dock sizes come from `DOCK`/`DOCK_UNITLESS` in `config/panel_config.ts` as `--gcs-dock-*` variables (built by `buildThemeCss`).
 - Panel ids equal panel type ids: each panel type appears at most once per layout in V1.
+- Layouts are app-wide, not per project: switching projects keeps the current arrangement.
+- `Workspace.tsx` picks the project from `?project=` or `activeProjectId` (and writes the id into the URL). With no project it shows `WorkspaceEmpty` ("No project open" / "Project not found") instead of the dock. `ProjectSwitcher.tsx` sits next to the title in the header (`SectionHeader` `leading` slot). The page wraps the Workspace in `<Suspense>` because it reads search params.
+
+### Projects (Phase 3) — `src/features/projects/`
+- **Model** (`src/lib/schemas/project.ts`, zod): `id, name, description, tags[], coverAssetId (null until Phase 5), gameType ('2d'|'3d'), platformFocus ('mobile_first'|'web_first'), settings { defaultCategoryId, categoryOverrides {builtInId → text}, customCategories [{id,label,summary,aiDescription}], modelOverrides {} }, archived, createdAt, updatedAt`. `normalizeTags` lowercases, trims, de-duplicates, and caps tags.
+- **Repository**: `create / update / duplicate / remove / list / get`, all async. Writes validate with zod. On read, invalid entries are skipped and counted, but written back untouched so nothing is lost. `createLocalProjectRepository(storage, now, newId)` takes injectable storage/clock/id for tests.
+- **Store** (`projectStore.ts`): repository first, then cache, so the UI never shows unsaved data. `load()` is idempotent and also rehydrates `activeProjectId`. `setProjectRepository()` swaps the backend (Phase 9).
+- **UI**: `ProjectsView` (toolbar + grid/list), `ProjectCard` (card/row, ⋯ menu), `CreateProjectDialog`, `DeleteProjectDialog`, `settings/ProjectSettingsView` (tabbed draft form with a save bar), `settings/CategoriesSection`. Helpers: `projectQuery.ts` (`queryProjects`, `relativeTime`, `monogram`), `categories.ts` (`resolveCategories` applies overrides and appends custom categories; `categoryLabelTaken`; `removeCustomCategory` resets the default if needed).
+- **Primitives added**: `ChoiceCards` (radio cards with descriptions/badges), `TagInput` (chips; Enter/comma/paste), `Menu` `iconTrigger`, `Modal` `wide` + scrollable body, `SectionHeader` `leading`.
 
 ---
 
@@ -239,6 +250,7 @@ interface GenerationProvider {
 ## 12. Change Log
 
 - 2026-11-28: Initial planned architecture written (no code yet).
+- 2026-11-29: **Phase 3 implemented**: project model (zod), `ProjectRepository` + localStorage implementation, project store, Projects grid/list with search/sort/archive/duplicate/delete, Create Project (Game Type, required Platform Focus, tags), Project Settings (General, Categories, Generation, Platforms; Export Coming soon), Workspace project switcher and empty/not-found states, new config files (`projects_config`, `game_platform_config`, `asset_categories_config`), unit tests (repository, query, categories, tags) and e2e tests (create, list actions, settings persistence, workspace switching). Removed `COMING_SOON_TOAST` and `src/app/projects/ProjectsEmpty.tsx`.
 - 2026-11-29: **Phase 2 implemented**: dockview Workspace with seven placeholder panels, declarative built-in presets (Generate, Review, Minimal, Playtest, Promote), user presets (save/update/rename/delete/default), auto-save and restore of the current layout, a "modified" signature check, the Layout and Window menus, the `Menu` primitive, the dock theme, unit tests (presets, signature, store) and e2e tests (default preset, Window menu + reload, preset switching, user preset lifecycle).
 - 2026-11-29: **Phase 1 implemented**: app shell, NavRail, routes, config-driven theme pipeline with a pre-paint script, Zustand UI/toast stores, base primitives, `/ui-kit`, unit tests for the theme and e2e tests for navigation, theme persistence, and rail collapse.
 - 2026-11-28: **Phase 0 implemented**: Next.js 16 / React 19 / TS 6.0 / Tailwind 4 scaffold, ESLint 10 + Prettier, Vitest + Playwright smoke tests, `.env.example`, and `config/site_metadata.ts`, `ui_config.ts`, `dev_config.ts`.

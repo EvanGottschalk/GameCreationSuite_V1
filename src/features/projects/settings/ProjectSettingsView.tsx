@@ -1,0 +1,295 @@
+'use client';
+
+import { ArrowLeft, FileQuestion } from 'lucide-react';
+import Link from 'next/link';
+import { useEffect, useState, type ReactNode } from 'react';
+import {
+  COMING_SOON_LABEL,
+  GAME_TYPES,
+  PLATFORM_DEFAULT_LABELS,
+  PLATFORM_FOCUS_DEFAULTS,
+} from '@config/game_platform_config';
+import {
+  CREATE_PROJECT_TEXT,
+  PROJECT_LIMITS,
+  PROJECT_SETTINGS_TEXT,
+  PROJECT_TOAST_TEXT,
+} from '@config/projects_config';
+import { projectRoutes, ROUTES } from '@config/routes_config';
+import { EmptyState } from '@/components/shell/EmptyState';
+import { SectionHeader } from '@/components/shell/SectionHeader';
+import { Button, buttonClasses } from '@/components/ui/Button';
+import { ChoiceCards } from '@/components/ui/ChoiceCards';
+import { SelectField, TextAreaField, TextField } from '@/components/ui/Field';
+import { TagInput } from '@/components/ui/TagInput';
+import { Tabs } from '@/components/ui/Tabs';
+import type { Project } from '@/lib/schemas/project';
+import { toast } from '@/stores/toastStore';
+import { resolveCategories } from '../categories';
+import { platformFocusOptions } from '../CreateProjectDialog';
+import { useProjectStore } from '../projectStore';
+import { CategoriesSection, customCategoryErrors } from './CategoriesSection';
+
+const text = PROJECT_SETTINGS_TEXT;
+
+type Draft = Pick<Project, 'name' | 'description' | 'tags' | 'platformFocus' | 'settings'>;
+type TabId = keyof typeof text.tabs;
+
+const toDraft = ({ name, description, tags, platformFocus, settings }: Project): Draft =>
+  structuredClone({ name, description, tags, platformFocus, settings });
+
+const TAB_ITEMS = (Object.keys(text.tabs) as TabId[]).map((id) => ({
+  id,
+  label: text.tabs[id],
+  disabled: id === 'export',
+  note: id === 'export' ? COMING_SOON_LABEL : undefined,
+}));
+
+function Section({ children }: { children: ReactNode }) {
+  return <div className="flex flex-col gap-5">{children}</div>;
+}
+
+function Note({ children }: { children: ReactNode }) {
+  return (
+    <p className="rounded-tile border border-line bg-surface px-4 py-3 text-sm text-fg-muted">
+      {children}
+    </p>
+  );
+}
+
+function SettingsForm({ project }: { project: Project }) {
+  const [draft, setDraft] = useState<Draft>(() => toDraft(project));
+  const [tab, setTab] = useState<TabId>('general');
+  const [saving, setSaving] = useState(false);
+  const [nameError, setNameError] = useState<string>();
+
+  const dirty = JSON.stringify(draft) !== JSON.stringify(toDraft(project));
+  const categoryErrors = customCategoryErrors(draft.settings);
+  const invalid = Object.keys(categoryErrors).length > 0;
+  const gameType = GAME_TYPES.find((t) => t.id === project.gameType);
+  const defaults = PLATFORM_FOCUS_DEFAULTS[draft.platformFocus];
+  const labels = PLATFORM_DEFAULT_LABELS;
+
+  const save = async () => {
+    if (!draft.name.trim()) {
+      setNameError(CREATE_PROJECT_TEXT.nameRequired);
+      setTab('general');
+      return;
+    }
+    setSaving(true);
+    try {
+      const saved = await useProjectStore.getState().update(project.id, {
+        ...draft,
+        name: draft.name.trim(),
+        description: draft.description.trim(),
+      });
+      setDraft(toDraft(saved));
+      toast({ title: PROJECT_TOAST_TEXT.saved, body: saved.name, tone: 'success' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const panel = (id: string) => {
+    if (id === 'general') {
+      return (
+        <Section>
+          <TextField
+            label={CREATE_PROJECT_TEXT.nameLabel}
+            value={draft.name}
+            maxLength={PROJECT_LIMITS.nameMax}
+            error={nameError}
+            onChange={(e) => {
+              setDraft({ ...draft, name: e.target.value });
+              setNameError(undefined);
+            }}
+          />
+          <TextAreaField
+            label={CREATE_PROJECT_TEXT.descriptionLabel}
+            help={CREATE_PROJECT_TEXT.descriptionHelp}
+            value={draft.description}
+            maxLength={PROJECT_LIMITS.descriptionMax}
+            rows={4}
+            onChange={(e) => setDraft({ ...draft, description: e.target.value })}
+          />
+          <TagInput
+            label={CREATE_PROJECT_TEXT.tagsLabel}
+            placeholder={CREATE_PROJECT_TEXT.tagsPlaceholder}
+            help={CREATE_PROJECT_TEXT.tagsHelp}
+            value={draft.tags}
+            onChange={(tags) => setDraft({ ...draft, tags })}
+            maxTags={PROJECT_LIMITS.tagsMax}
+            maxLength={PROJECT_LIMITS.tagMax}
+          />
+          <div className="flex flex-col gap-1">
+            <p className="text-sm font-medium text-fg">{text.general.gameTypeLabel}</p>
+            <p className="text-sm text-fg">
+              {gameType?.label}{' '}
+              <span className="text-fg-muted">{text.general.engine(gameType?.engine ?? '')}</span>
+            </p>
+            <p className="text-xs text-fg-muted">{text.general.gameTypeHelp}</p>
+          </div>
+        </Section>
+      );
+    }
+    if (id === 'categories') {
+      return (
+        <CategoriesSection
+          settings={draft.settings}
+          onChange={(settings) => setDraft({ ...draft, settings })}
+        />
+      );
+    }
+    if (id === 'generation') {
+      return (
+        <Section>
+          <SelectField
+            label={text.generation.defaultCategoryLabel}
+            help={text.generation.defaultCategoryHelp}
+            value={draft.settings.defaultCategoryId}
+            options={resolveCategories(draft.settings).map((c) => ({
+              value: c.id,
+              label: c.label,
+            }))}
+            onChange={(e) =>
+              setDraft({
+                ...draft,
+                settings: { ...draft.settings, defaultCategoryId: e.target.value },
+              })
+            }
+          />
+          <div className="flex flex-col gap-2">
+            <h3 className="font-display text-sm font-semibold text-fg">
+              {text.generation.modelsHeading}
+            </h3>
+            <Note>{text.generation.modelsBody}</Note>
+          </div>
+        </Section>
+      );
+    }
+    if (id === 'platforms') {
+      return (
+        <Section>
+          <ChoiceCards
+            label={text.platforms.focusLabel}
+            options={platformFocusOptions}
+            value={draft.platformFocus}
+            onChange={(platformFocus) => setDraft({ ...draft, platformFocus })}
+          />
+          <div className="flex flex-col gap-2">
+            <h3 className="font-display text-sm font-semibold text-fg">
+              {text.platforms.defaultsHeading}
+            </h3>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 rounded-tile border border-line bg-surface px-4 py-3 text-sm">
+              <dt className="text-fg-muted">{labels.previewOrder}</dt>
+              <dd className="text-fg">{labels.values[defaults.previewOrder[0]]}</dd>
+              <dt className="text-fg-muted">{labels.orientation}</dt>
+              <dd className="text-fg">{labels.values[defaults.orientation]}</dd>
+              <dt className="text-fg-muted">{labels.controls}</dt>
+              <dd className="text-fg">{labels.values[defaults.controls]}</dd>
+              <dt className="text-fg-muted">{labels.exportTargets}</dt>
+              <dd className="text-fg">
+                {defaults.exportTargets.map((t) => labels.values[t]).join(', ')}
+              </dd>
+            </dl>
+          </div>
+          <Note>{text.platforms.later}</Note>
+        </Section>
+      );
+    }
+    return <Note>{text.export.body}</Note>;
+  };
+
+  return (
+    <>
+      <div className="flex-1 overflow-y-auto bg-bg">
+        <div className="mx-auto flex max-w-3xl flex-col gap-6 px-6 py-6">
+          <div className="flex flex-col gap-2">
+            <Link
+              href={ROUTES.projects}
+              className="inline-flex w-fit items-center gap-1.5 text-sm text-fg-muted hover:text-fg"
+            >
+              <ArrowLeft size={14} aria-hidden />
+              {text.back}
+            </Link>
+            <h2 className="font-display text-2xl font-semibold tracking-tight text-fg">
+              {project.name}
+            </h2>
+          </div>
+          <Tabs
+            label={text.tabsLabel}
+            items={TAB_ITEMS}
+            value={tab}
+            onChange={(id) => setTab(id as TabId)}
+          >
+            {(id) => <div className="pt-3">{panel(id)}</div>}
+          </Tabs>
+        </div>
+      </div>
+      {dirty && (
+        <div
+          role="region"
+          aria-label={text.unsaved}
+          className="flex shrink-0 items-center justify-end gap-3 border-t border-line bg-surface px-6 py-3"
+        >
+          <p className="mr-auto text-sm text-fg-muted">{text.unsaved}</p>
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setDraft(toDraft(project));
+              setNameError(undefined);
+            }}
+          >
+            {text.discard}
+          </Button>
+          <Button variant="primary" onClick={save} disabled={saving || invalid}>
+            {text.save}
+          </Button>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Project Settings for one project (`/projects/<id>/settings`). */
+export function ProjectSettingsView({ id }: { id: string }) {
+  const loaded = useProjectStore((s) => s.loaded);
+  const project = useProjectStore((s) => s.projects.find((p) => p.id === id));
+
+  useEffect(() => {
+    void useProjectStore.getState().load();
+  }, []);
+
+  return (
+    <>
+      <SectionHeader
+        title={text.title}
+        actions={
+          project && (
+            <Link
+              href={projectRoutes.workspace(project.id)}
+              className={buttonClasses('secondary', 'sm')}
+            >
+              {text.openInWorkspace}
+            </Link>
+          )
+        }
+      />
+      {loaded && !project && (
+        <div className="flex flex-1 bg-bg">
+          <EmptyState
+            icon={<FileQuestion size={20} aria-hidden />}
+            title={text.notFoundTitle}
+            body={text.notFoundBody}
+            actions={
+              <Link href={ROUTES.projects} className={buttonClasses('primary')}>
+                {text.notFoundAction}
+              </Link>
+            }
+          />
+        </div>
+      )}
+      {project && <SettingsForm key={project.id} project={project} />}
+    </>
+  );
+}

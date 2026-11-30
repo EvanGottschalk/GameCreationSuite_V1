@@ -6,7 +6,7 @@ import {
   PRESET_DIALOG_TEXT,
   WORKSPACE_TEXT,
 } from '../../config/panel_config';
-import { ROUTES } from '../../config/routes_config';
+import { createProject } from './helpers';
 
 const preset = (id: string) => BUILT_IN_PRESETS.find((p) => p.id === id)!;
 const factory = preset(FACTORY_DEFAULT_PRESET_ID);
@@ -25,13 +25,13 @@ async function choosePreset(page: Page, name: string) {
 }
 
 test('first visit shows the default preset', async ({ page }) => {
-  await page.goto(ROUTES.workspace);
+  await createProject(page, 'Neon Drift');
   for (const step of factory.steps) await expect(tab(page, PANELS[step.panel].title)).toBeVisible();
   await expect(layoutButton(page)).toHaveText(new RegExp(factory.name));
 });
 
 test('closing a panel from the Window menu survives a reload', async ({ page }) => {
-  await page.goto(ROUTES.workspace);
+  await createProject(page, 'Neon Drift');
   const title = PANELS.preview.title;
   await expect(tab(page, title)).toBeVisible();
 
@@ -57,7 +57,7 @@ test('closing a panel from the Window menu survives a reload', async ({ page }) 
 });
 
 test('switching presets changes the panels and is remembered', async ({ page }) => {
-  await page.goto(ROUTES.workspace);
+  await createProject(page, 'Neon Drift');
   const review = preset('review');
   await choosePreset(page, review.name);
   for (const step of review.steps) await expect(tab(page, PANELS[step.panel].title)).toBeVisible();
@@ -69,7 +69,7 @@ test('switching presets changes the panels and is remembered', async ({ page }) 
 });
 
 test('user presets can be saved, renamed, and deleted', async ({ page }) => {
-  await page.goto(ROUTES.workspace);
+  await createProject(page, 'Neon Drift');
   await choosePreset(page, preset('minimal').name);
   await expect(tab(page, PANELS.preview.title)).toHaveCount(0);
 

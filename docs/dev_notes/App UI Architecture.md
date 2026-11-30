@@ -1,7 +1,7 @@
 # App UI Architecture
 
 **Last updated:** 2026-11-29
-**Status:** **Shell implemented (Phase 1):** NavRail, the three section routes, the theme switcher, and the base primitives. **Workspace panels and layout presets implemented (Phase 2)** with placeholder panel content. Projects, settings content, and real panel content are *planned*. This maps how every section, menu, and panel connects, based on `Plans/1 - Initial Development Plan.md`. Update it as the UI is built.
+**Status:** **Shell implemented (Phase 1):** NavRail, the three section routes, the theme switcher, and the base primitives. **Workspace panels and layout presets implemented (Phase 2)** with placeholder panel content. **Projects, Create Project, Project Settings, and the Workspace project switcher implemented (Phase 3).** App settings content and real panel content are *planned*. This maps how every section, menu, and panel connects, based on `Plans/1 - Initial Development Plan.md`. Update it as the UI is built.
 
 ---
 
@@ -31,8 +31,8 @@
 - Visual language ✅: violet-tinted surfaces (never neutral black or cream). **Violet** = brand and selection (selected tiles, checked boxes, primary buttons, focus). **Green "signal"** = live/active/go only (active nav marker, the Generate button, success toasts). Type: **Sora** for titles and nav labels, **Instrument Sans** for everything else. Corner radii grow with container size (input 6 → control 8 → tile 10 → panel 12 → dialog 14). All tokens are in `config/theme_config.ts`.
 
 ### Placeholder behavior (until later phases)
-- **Workspace** always shows the dock for now. The "no project open" empty state ("Open a project" / "New project") comes back in Phase 3, when projects exist. Each panel shows a placeholder: its icon, what it will do, and the phase that builds it.
-- **Projects** empty state + header "New project" button (same toast until Phase 3).
+- **Workspace** panels show placeholders: their icon, what they will do, and the phase that builds them.
+- **Project cards** show a monogram instead of a cover image and "No assets yet" until assets exist (Phase 5).
 - **Settings → Appearance → Theme**: full labeled theme switcher. It shares state with the rail's switcher.
 
 ## 2. Navigation Map
@@ -41,8 +41,9 @@
 NavRail
  ├─ Workspace ──────────► /workspace[?project=<id>]
  │                          ├─ Workspace header (SectionHeader)
- │                          │   ├─ Active project name + Project Switcher ──► switches ?project   (Phase 3)
- │                          │   ├─ "Project Settings" button ─────────────► /projects/<id>/settings (Phase 3)
+ │                          │   ├─ Project switcher ✅ (project name menu: other projects · All projects) ──► ?project=<id>
+ │                          │   ├─ Project Settings icon button ✅ ──────────► /projects/<id>/settings
+ │                          │   │   (no ?project → last opened project; none → "No project open"; unknown id → "Project not found")
  │                          │   ├─ Layout menu ✅ ("Layout: <preset> [modified]")
  │                          │   │     Built-in presets · Your presets (radio; "Default" badge)
  │                          │   │     Save layout as… · Save changes to this preset* · Rename preset…* · Delete preset…*
@@ -52,25 +53,30 @@ NavRail
  │                                ├─ Tab right-click: Float · Maximize · Close Others · Close
  │                                └─ All panels closed ─► "All panels are closed" + "Reset layout"
  │
- ├─ Projects ───────────► /projects
- │                          ├─ Toolbar: Search · Sort · View (grid/list) · "New Project"
- │                          ├─ "New Project" ─► Create Project modal
- │                          │     (name, description, **Game Type: 2D | 3D (Coming Soon)**,
- │                          │      **Platform Focus: Mobile First | Web First** — both required)
+ ├─ Projects ✅ ─────────► /projects
+ │                          ├─ Header: "New project"
+ │                          ├─ Toolbar: Search · Sort (Last edited / Newest / Name) · Show archived · Grid/List
+ │                          ├─ "New project" ─► Create Project modal
+ │                          │     (name*, description, **Game type: 2D | 3D (Coming soon)**,
+ │                          │      **Platform focus: Mobile first | Web first*** (no default), tags)
  │                          │     ─► (on create) /workspace?project=<new id>
- │                          └─ Project card/row (name, cover, tags, Platform Focus badge, asset counts, updated date)
+ │                          ├─ Empty: "No projects yet" · No search match: "No matching projects" + Clear search
+ │                          └─ Project card/row (monogram cover, 2D chip, name, description, Platform Focus badge,
+ │                               tags, "No assets yet", "Edited …")
  │                               ├─ "Edit" ────────────► /workspace?project=<id>
- │                               └─ ⋯ menu: Project Settings ─► /projects/<id>/settings
- │                                          Duplicate · Archive · Delete (confirm modal)
+ │                               └─ ⋯ menu: Project settings ─► /projects/<id>/settings
+ │                                          Duplicate ("<name> copy") · Archive / Restore · Delete… (confirm modal)
  │
- │                        /projects/<id>/settings  (Project Settings — nested in a project)
- │                          ├─ General (name, description, cover, tags)
- │                          ├─ Categories (custom categories, AI-description overrides)
- │                          ├─ Generation defaults (default category, provider/model overrides)
- │                          ├─ Platforms (Platform Focus, mobile & desktop UI profiles, app name,
- │                          │            bundle/application IDs, icon, splash, orientation, targets)
- │                          ├─ Export (Web/PWA · iOS · Android, store-readiness checklist, download .zip)
- │                          └─ "Open in Workspace" ─► /workspace?project=<id>
+ │                        /projects/<id>/settings ✅ (Project Settings — nested in a project)
+ │                          ├─ Header: "Open in Workspace" ─► /workspace?project=<id>; "All projects" back link
+ │                          ├─ General (name, description, tags; game type read-only)
+ │                          ├─ Categories (edit built-in AI descriptions / "Use default description";
+ │                          │              add, edit, remove custom categories)
+ │                          ├─ Generation (default category; model overrides in Phase 6)
+ │                          ├─ Platforms (Platform Focus + "What this sets up"; app name, bundle IDs, icon,
+ │                          │            splash, UI profiles in Phase 8)
+ │                          ├─ Export (Coming soon: Web/PWA · iOS · Android, store-readiness checklist, .zip)
+ │                          └─ Save bar (appears with unsaved changes): Discard · Save changes
  │
  └─ Settings ───────────► /settings  (App-wide)
                             ├─ Appearance (theme, accent intensity, density)
@@ -80,7 +86,7 @@ NavRail
                             └─ About
 ```
 
-If the user opens **Workspace** with no active project, the dock area shows an empty state: "Open a project" (→ `/projects`) or "New Project" (→ Create Project modal).
+✅ If the user opens **Workspace** with no active project, it shows an empty state: "Open a project" (→ `/projects`) or "New project" (→ Create Project modal).
 
 ## 3. Workspace Panels
 
@@ -149,6 +155,7 @@ Panels never call each other directly. All connections go through the shared sto
 
 ## 7. Change Log
 
+- 2026-11-29: Phase 3 built: Projects grid/list with toolbar and card menus, Create Project modal, Project Settings (tabs + save bar), Workspace project switcher, Project Settings button, and empty/not-found states.
 - 2026-11-29: Phase 2 built: dockview Workspace, seven placeholder panels, the Layout and Window menus in the Workspace header, user presets, the "modified" marker, the tab right-click menu, and the empty-dock state.
 - 2026-11-29: Phase 1 built: NavRail (signal bar, compact mode, theme switcher, collapse), section headers and empty states, Settings → Appearance, `/ui-kit`.
 - 2026-11-28: Initial planned UI map written (no UI built yet).

@@ -37,6 +37,11 @@ export interface MenuProps {
   label: string;
   entries: MenuEntry[];
   align?: 'start' | 'end';
+  /**
+   * Icon-only trigger (e.g. a "⋯" button). `trigger` is then the icon and `label` becomes the
+   * trigger's accessible name; no chevron is shown.
+   */
+  iconTrigger?: boolean;
 }
 
 const ROLE: Record<'checkbox' | 'radio' | 'plain', string> = {
@@ -46,7 +51,7 @@ const ROLE: Record<'checkbox' | 'radio' | 'plain', string> = {
 };
 
 /** Dropdown menu (WAI-ARIA menu button pattern): arrow keys, Home/End, Escape, click-away. */
-export function Menu({ trigger, label, entries, align = 'start' }: MenuProps) {
+export function Menu({ trigger, label, entries, align = 'start', iconTrigger = false }: MenuProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -126,22 +131,26 @@ export function Menu({ trigger, label, entries, align = 'start' }: MenuProps) {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
+        aria-label={iconTrigger ? label : undefined}
         onClick={() => setOpen((o) => !o)}
         onKeyDown={onTriggerKeyDown}
         className={cn(
-          'inline-flex h-8 items-center gap-1.5 rounded-control px-2.5 text-sm font-medium',
+          'inline-flex h-8 items-center gap-1.5 rounded-control text-sm font-medium',
           'transition-colors duration-fast',
+          iconTrigger ? 'w-8 justify-center' : 'px-2.5',
           open
             ? 'bg-surface-raised text-fg'
             : 'text-fg-muted hover:bg-surface-raised hover:text-fg',
         )}
       >
         {trigger}
-        <ChevronDown
-          size={14}
-          aria-hidden
-          className={cn('transition-transform duration-fast', open && 'rotate-180')}
-        />
+        {!iconTrigger && (
+          <ChevronDown
+            size={14}
+            aria-hidden
+            className={cn('transition-transform duration-fast', open && 'rotate-180')}
+          />
+        )}
       </button>
 
       {open && (

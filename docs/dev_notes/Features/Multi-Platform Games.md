@@ -1,6 +1,6 @@
 # Feature: Full Mobile Native and Web App Functionality
 
-**Status:** Planned (V1, Plan 1 Phases 3, 7, 8)
+**Status:** In progress (V1, Plan 1 Phases 3, 7, 8). Phase 3 built 2026-11-29: projects store `gameType` (2D; 3D Coming soon) and `platformFocus` (chosen at creation, changeable in Project Settings → Platforms, shown as a card badge). The per-focus defaults are in `config/game_platform_config.ts` (`PLATFORM_FOCUS_DEFAULTS`), ready for the Device Preview (Phase 7) and Export (Phase 8).
 **Source:** `App Initial Description.md` item 3
 
 ## Summary
