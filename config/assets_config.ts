@@ -177,6 +177,8 @@ export const INSPECTOR_TEXT = {
   noteLabel: 'Note',
   purposeLabel: 'Purpose',
   categoryLabel: 'Category',
+  promoTypeLabel: 'Promo type',
+  noPromoType: 'None',
   tagsLabel: 'Tags',
   tagsPlaceholder: 'Add a tag and press Enter',
   selected: 'Use in the next generation',

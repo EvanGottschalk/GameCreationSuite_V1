@@ -14,6 +14,7 @@ import {
   type AssetPurpose,
 } from '@config/assets_config';
 import { GENERATION_TOAST_TEXT } from '@config/generation_config';
+import { PROMO_TYPES } from '@config/promo_config';
 import { DATE_LOCALE, PROJECT_LIMITS } from '@config/projects_config';
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
@@ -27,7 +28,7 @@ import { useProjectStore } from '@/features/projects/projectStore';
 import { formatBytes } from '@/features/settings/storageUsage';
 import { useWorkspaceProject } from '@/features/workspace/WorkspaceProjectContext';
 import { toast } from '@/stores/toastStore';
-import { NO_CATEGORY, pickAssets } from '../assetQuery';
+import { NO_CATEGORY, NO_PROMO_TYPE, pickAssets } from '../assetQuery';
 import { useAssetStore } from '../assetStore';
 import { DeleteAssetDialog } from '../DeleteAssetDialog';
 import { categoryOptions, useCategories, useProjectAssets } from '../hooks';
@@ -121,6 +122,21 @@ function Editor({ asset }: { asset: Asset }) {
           onChange={(e) =>
             save(asset.id, {
               categoryId: e.target.value === NO_CATEGORY ? null : e.target.value,
+            })
+          }
+        />
+      )}
+      {asset.purpose === 'promo' && (
+        <SelectField
+          label={text.promoTypeLabel}
+          value={asset.promoType ?? NO_PROMO_TYPE}
+          options={[
+            { value: NO_PROMO_TYPE, label: text.noPromoType },
+            ...PROMO_TYPES.map((p) => ({ value: p.id, label: p.label })),
+          ]}
+          onChange={(e) =>
+            save(asset.id, {
+              promoType: e.target.value === NO_PROMO_TYPE ? null : e.target.value,
             })
           }
         />

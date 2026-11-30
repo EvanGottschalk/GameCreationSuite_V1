@@ -20,7 +20,7 @@ Generates game assets (images, video loops, and other animation types later) wit
 - **Setting**: areas or whole game worlds. Settings guide the creation of other assets and are sometimes used as backdrops.
 
 ## Promotional Materials
-The pipeline also makes promotional materials (ads, commercials, store art, ad copy) using a **Promotional** purpose toggle in the Generation panel. See `Features/Promotional Materials.md`.
+✅ Built in Phase 6b (2026-11-30). The pipeline also makes promotional materials (image ads, commercials, social posts, store art, key art, and ad copy written by Claude) using the **Game asset / Promotional** switch in the Generation panel, plus the Ad Composer in Preview. See `Features/Promotional Materials.md`.
 
 ## How references are used (Phase 6)
 - **Notes** go into the prompt as text, in the order they were ticked. If the prompt is too long for the model, notes are shortened first.

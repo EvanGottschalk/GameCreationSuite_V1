@@ -21,6 +21,8 @@ export const EMPTY_FILTERS: AssetFilters = {
 };
 
 export const NO_CATEGORY = 'none';
+// Select value for "no promo type" (Inspector).
+export const NO_PROMO_TYPE = 'none';
 
 export function filtersActive(f: AssetFilters): boolean {
   return JSON.stringify(f) !== JSON.stringify(EMPTY_FILTERS);

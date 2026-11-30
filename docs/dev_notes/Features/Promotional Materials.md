@@ -1,6 +1,6 @@
 # Feature: Promotional Materials
 
-**Status:** Planned (V1, Plan 1 Phase 6b)
+**Status:** Built 2026-11-30 (V1, Plan 1 Phase 6b), awaiting review. Image promos run on fal.ai or Cloudflare (free). Commercials run on fal.ai (Kling). Ad copy and "Write with Claude" need `ANTHROPIC_API_KEY`.
 **Source:** `App Initial Description.md` item 2, "Another core feature of the asset generation pipeline is that it can be used to make promotional materials, such as ads and commercials, which can include text, images, and videos."
 
 ## Summary
@@ -33,7 +33,20 @@ The Asset Generation Pipeline also makes marketing materials for each game. Beca
 - **Costs & Revenue (after V1):** ad spend and the user acquisition each promo brings in.
 - Layout preset **Promote**: Reference Board, Generation (Promotional), Preview + Ad Composer.
 
+## How it works (as built)
+- **Mode:** the Generation panel's toolbar switch (Game asset / Promotional) is stored per project. The **Promote** preset opens the panel in Promotional mode once.
+- **Form (Promotional):** Promo type, Output (only when a type offers more than one, e.g. Social post: Image or Video clip), Format, Platform, and Model. For video clips the form also has Length; for ad copy it has **Write** (Headlines and taglines, Social caption, Store description, Commercial script). Picking a platform picks its usual format. Promos can be generated from the project alone.
+- **Prompts:** the promo type's description, the format and where it's used, the platform, the game, and the ticked references (shown "as they are, in the same art style"). Image prompts ask for **no text in the image**; the Ad Composer adds it.
+- **Shapes:** each format sets the shape (1:1, 4:5, 9:16, 16:9). Store sizes (App Store iPhone 6.9″ 1320×2868, Google Play phone 1080×1920, feature graphic 1024×500) are made at the nearest shape and cropped on export. The panel says so.
+- **Commercials:** a single shot on Kling. It animates the first ticked image, or with none ticked it works from text in the chosen shape. Never a loop.
+- **Ad copy:** written by Claude (Opus 5.5 by default; Sonnet 5.5 and Haiku 5.5 can be picked in Settings). Claude also sees up to 4 ticked images. The result can be copied, saved as a Promotional note, or added to the board.
+- **Ad Composer** (Preview → Compose ad, on any image): format, layout, text color, headline, subline, and button. "Write with Claude" fills all three from the image. Export PNG/JPG, or save the ad to the library as a Promotional image made from the source image.
+- Saved results are **Promotional** assets with their promo type and lineage. The Inspector can change the promo type, and Regenerate reopens Promotional mode.
+
 ## Implementation Notes
-- Promo types, format presets, Ad Composer templates, and CTA strings live in `config/promo_config.ts`.
-- Assets and jobs carry `purpose: 'promo'`, `promoTypeId`, and `formatId`.
-- Ad Copy uses the **Claude API** (confirmed). `ANTHROPIC_API_KEY` is added to `.env.example` in Phase 6b.
+- Promo types (with AI descriptions), formats, platforms, CTAs, copy kinds, Claude settings, Ad Composer layouts and colors, and all promo text live in `config/promo_config.ts`.
+- Jobs carry `purpose`, `promoTypeId`, `formatId`, `platformId`, `copyKindId`, and (ad copy) `outputText`. Assets carry `purpose: 'promo'` and `promoType`.
+- `buildPrompt` handles promo requests; `buildCopyPrompt` builds the ad copy prompt. Both are pure and shared with the panel's "Show prompt".
+- Ad copy: `POST /api/copy` → `handleCopy` (`src/lib/server/copy/handlers.ts`) → `TextProvider` (`anthropicProvider.ts`, the official `@anthropic-ai/sdk`). The Composer's text uses structured output (JSON with headline, subline, cta). Opus and Sonnet requests opt into server-side refusal fallbacks (beta).
+- Ad Composer: `src/features/promo/`. `adLayout.ts` holds the pure layout (cover crop, wrapping, placement), `drawAd.ts` draws it on a canvas at full export size, and `adComposerStore.ts` holds the fields per project (`gcs-ad-composer`).
+- `ANTHROPIC_API_KEY` is in `.env.example`.

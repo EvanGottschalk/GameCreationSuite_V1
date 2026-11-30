@@ -1,4 +1,4 @@
-import type { OutputTypeId } from '@config/generation_config';
+import type { AspectRatioId, OutputTypeId } from '@config/generation_config';
 import {
   DEFAULT_MODELS,
   MODELS,
@@ -39,14 +39,22 @@ export function modelOptions(models: ModelInfo[]) {
   return models.map((m) => ({ value: m.id, label: m.label, group: providerLabel(m.provider) }));
 }
 
-/** Most reference images any of the model's endpoints accepts (0: text only). */
-export function maxReferenceImages(model: ModelInfo): number {
-  return Math.max(0, ...model.endpoints.map((e) => e.maxImages));
+/**
+ * The model's endpoints that serve `outputType`. An endpoint limited with `for` serves only those
+ * types, so without an output type it's left out.
+ */
+export function endpointsFor(model: ModelInfo, outputType?: OutputTypeId): ModelEndpoint[] {
+  return model.endpoints.filter((e) => !e.for || (!!outputType && e.for.includes(outputType)));
 }
 
-/** Fewest reference images the model needs (1 for image-to-video models). */
-export function minReferenceImages(model: ModelInfo): number {
-  return Math.min(...model.endpoints.map((e) => e.minImages));
+/** Most reference images any of the model's endpoints accepts (0: text only). */
+export function maxReferenceImages(model: ModelInfo, outputType?: OutputTypeId): number {
+  return Math.max(0, ...endpointsFor(model, outputType).map((e) => e.maxImages));
+}
+
+/** Fewest reference images the model needs (1 for image-to-video loops). */
+export function minReferenceImages(model: ModelInfo, outputType?: OutputTypeId): number {
+  return Math.min(...endpointsFor(model, outputType).map((e) => e.minImages));
 }
 
 /**
@@ -56,10 +64,34 @@ export function minReferenceImages(model: ModelInfo): number {
 export function pickEndpoint(
   model: ModelInfo,
   imageCount: number,
+  outputType?: OutputTypeId,
 ): { endpoint: ModelEndpoint; imagesUsed: number } | null {
-  const used = Math.min(imageCount, maxReferenceImages(model));
-  const endpoint = model.endpoints.find((e) => used >= e.minImages && used <= e.maxImages);
+  const used = Math.min(imageCount, maxReferenceImages(model, outputType));
+  const endpoint = endpointsFor(model, outputType).find(
+    (e) => used >= e.minImages && used <= e.maxImages,
+  );
   return endpoint ? { endpoint, imagesUsed: used } : null;
+}
+
+/**
+ * True if the endpoint makes `aspect` itself, rather than the nearest shape it offers (or its
+ * default). Cloudflare sizes are compared by ratio; fal values that name another ratio don't match.
+ */
+export function makesExactly(
+  model: ModelInfo,
+  endpoint: ModelEndpoint,
+  aspect: AspectRatioId,
+): boolean {
+  if (aspect === 'auto') return true;
+  const [w, h] = aspect.split(':').map(Number);
+  if (model.sizes) {
+    const size = model.sizes[aspect];
+    return !!size && Math.abs(size.width / size.height - w / h) < 0.01;
+  }
+  const field = endpoint.aspect === undefined ? model.aspect : endpoint.aspect;
+  const value = field?.values[aspect];
+  if (!value) return false;
+  return typeof value !== 'string' || !value.includes(':') || value === aspect;
 }
 
 /** The model an endpoint id belongs to (endpoint ids come back from the browser when polling). */

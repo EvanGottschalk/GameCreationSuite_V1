@@ -5,36 +5,54 @@
 // ─── Output types ──────────────────────────────────────────────────────────────
 // What a generation produces. Unavailable types show in pickers, disabled and marked
 // COMING_SOON_LABEL (config/game_platform_config.ts).
-export const OUTPUT_TYPE_IDS = ['image', 'video_loop', 'sprite_sheet', 'rig_animation'] as const;
+export const OUTPUT_TYPE_IDS = [
+  'image',
+  'video_loop',
+  'sprite_sheet',
+  'rig_animation',
+  'video',
+  'text',
+] as const;
 export type OutputTypeId = (typeof OUTPUT_TYPE_IDS)[number];
+
+export const GENERATION_PURPOSES = ['game', 'promo'] as const;
+export type GenerationPurpose = (typeof GENERATION_PURPOSES)[number];
 
 export interface OutputType {
   id: OutputTypeId;
   label: string;
   available: boolean;
+  /** Where it's offered: game assets, promotional materials, or both. */
+  purposes: GenerationPurpose[];
 }
 
 export const OUTPUT_TYPES: OutputType[] = [
-  { id: 'image', label: 'Image', available: true },
-  { id: 'video_loop', label: 'Video loop', available: true },
-  { id: 'sprite_sheet', label: 'Sprite sheet', available: false },
-  { id: 'rig_animation', label: 'Skeletal animation', available: false },
+  { id: 'image', label: 'Image', available: true, purposes: ['game', 'promo'] },
+  { id: 'video_loop', label: 'Video loop', available: true, purposes: ['game'] },
+  { id: 'sprite_sheet', label: 'Sprite sheet', available: false, purposes: ['game'] },
+  { id: 'rig_animation', label: 'Skeletal animation', available: false, purposes: ['game'] },
+  // Promotional: single-shot video ads (commercials) and ad copy written by Claude.
+  { id: 'video', label: 'Video clip', available: true, purposes: ['promo'] },
+  { id: 'text', label: 'Text', available: true, purposes: ['promo'] },
 ];
 
-// The kind of asset (and file) each available output type produces.
+// The kind of asset (and file) each output type that makes a file produces. Text (ad copy) is
+// saved as a note instead.
 export const OUTPUT_ASSET_KIND: Partial<Record<OutputTypeId, 'image' | 'video'>> = {
   image: 'image',
   video_loop: 'video',
+  video: 'video',
 };
 
 // ─── Shape and length ──────────────────────────────────────────────────────────
-export const ASPECT_RATIO_IDS = ['auto', '1:1', '4:3', '3:4', '16:9', '9:16'] as const;
+export const ASPECT_RATIO_IDS = ['auto', '1:1', '4:3', '3:4', '4:5', '16:9', '9:16'] as const;
 export type AspectRatioId = (typeof ASPECT_RATIO_IDS)[number];
 export const ASPECT_RATIOS: { id: AspectRatioId; label: string }[] = [
   { id: 'auto', label: 'Model default' },
   { id: '1:1', label: 'Square (1:1)' },
   { id: '4:3', label: 'Landscape (4:3)' },
   { id: '3:4', label: 'Portrait (3:4)' },
+  { id: '4:5', label: 'Portrait (4:5)' },
   { id: '16:9', label: 'Wide (16:9)' },
   { id: '9:16', label: 'Tall (9:16)' },
 ];
@@ -59,6 +77,9 @@ export const JOB_RESPONSE_HEADERS = { 'Cache-Control': 'no-store' };
 export const GENERATION_STORAGE_KEY = 'gcs-generations';
 export const GENERATION_STORAGE_VERSION = 1;
 
+// Mode a Generation panel opens in when a layout preset asks for one (config/panel_config.ts).
+export const DEFAULT_GENERATION_PURPOSE: GenerationPurpose = 'game';
+
 // ─── Limits and polling ────────────────────────────────────────────────────────
 export const GENERATION_LIMITS = {
   messageMax: 2000,
@@ -82,6 +103,7 @@ export const GENERATION_LIMITS = {
 export const POLL_INTERVAL_MS: Partial<Record<OutputTypeId, number>> = {
   image: 2500,
   video_loop: 5000,
+  video: 5000,
 };
 // The poller wakes this often and checks the jobs that are due.
 export const POLL_TICK_MS = 1000;
@@ -239,4 +261,8 @@ export const GENERATION_ERRORS = {
   timedOut: 'This generation took too long and was stopped.',
   interrupted: 'The page was closed before this generation was sent.',
   network: 'The server couldn’t be reached.',
+  // Ad copy (Claude)
+  copyRefused: 'Claude declined to write this. Try different instructions.',
+  copyEmpty: 'Claude returned no text. Try again.',
+  copyCutOff: 'The copy was cut off because it ran too long. Try asking for less.',
 };

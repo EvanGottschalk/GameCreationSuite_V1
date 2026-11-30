@@ -9,10 +9,21 @@ import {
   ASPECT_RATIOS,
   GENERATION_LIMITS,
   GENERATION_PANEL_TEXT,
-  OUTPUT_TYPES,
   type AspectRatioId,
   type OutputTypeId,
 } from '@config/generation_config';
+import {
+  COPY_KINDS,
+  PROMO_PANEL_TEXT,
+  PROMO_PLATFORMS,
+  PROMO_TYPES,
+  promoFormatById,
+  promoPlatformById,
+  promoTypeById,
+  type CopyKindId,
+  type PromoFormatId,
+  type PromoTypeId,
+} from '@config/promo_config';
 import { settingsRoute } from '@config/routes_config';
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
@@ -27,16 +38,34 @@ import type { ResolvedCategory } from '@/features/projects/categories';
 import { modelOptions, modelsFor } from '@/lib/models';
 import type { Asset } from '@/lib/schemas/asset';
 import type { GenerationDraft } from '@/lib/schemas/generation';
-import type { PreparedGeneration } from './prepareGeneration';
+import { outputTypesFor, type PreparedGeneration } from './prepareGeneration';
 
 const text = GENERATION_PANEL_TEXT;
 
-const OUTPUT_OPTIONS = OUTPUT_TYPES.map((t) => ({
-  value: t.id,
-  label: t.available ? t.label : `${t.label} (${COMING_SOON_LABEL})`,
-  disabled: !t.available,
-}));
+const promoText = PROMO_PANEL_TEXT;
+
+const outputOptions = (draft: GenerationDraft) =>
+  outputTypesFor(draft).map((t) => ({
+    value: t.id,
+    label: t.available ? t.label : `${t.label} (${COMING_SOON_LABEL})`,
+    disabled: !t.available,
+  }));
 const ASPECT_OPTIONS = ASPECT_RATIOS.map((a) => ({ value: a.id, label: a.label }));
+// Multi-scene trailers are listed but not available yet.
+const TRAILER_VALUE = 'trailer';
+const PROMO_TYPE_OPTIONS = [
+  ...PROMO_TYPES.map((p) => ({ value: p.id as string, label: p.label })),
+  {
+    value: TRAILER_VALUE,
+    label: `${promoText.trailersSoon} (${COMING_SOON_LABEL})`,
+    disabled: true,
+  },
+];
+const PLATFORM_OPTIONS = PROMO_PLATFORMS.map((p) => ({ value: p.id, label: p.label }));
+const COPY_KIND_OPTIONS = COPY_KINDS.filter((k) => k.listed).map((k) => ({
+  value: k.id,
+  label: k.label,
+}));
 
 function Control({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -82,8 +111,12 @@ export function GenerationComposer({
   const promptId = useId();
   const statusId = useId();
   const problem = blocker?.message ?? prepared.problem;
-  const canGenerate = !!prepared.body && !blocker && !sending;
+  const canGenerate = !!prepared.request && !blocker && !sending;
   const models = modelsFor(draft.outputType);
+  const promo = draft.purpose === 'promo';
+  const isText = draft.outputType === 'text';
+  const promoType = promo ? promoTypeById(draft.promoTypeId) : undefined;
+  const outputs = outputOptions(draft);
 
   const submit = (e?: FormEvent) => {
     e?.preventDefault();
@@ -140,24 +173,79 @@ export function GenerationComposer({
       </section>
 
       <div className="grid grid-cols-2 gap-2 @xl:grid-cols-4">
-        <Control label={text.categoryLabel}>
-          <InlineSelect
-            label={text.categoryLabel}
-            value={draft.categoryId ?? NO_CATEGORY}
-            options={categoryOptions(categories, NO_CATEGORY)}
-            onChange={(e) =>
-              setDraft({ categoryId: e.target.value === NO_CATEGORY ? null : e.target.value })
-            }
-          />
-        </Control>
-        <Control label={text.outputLabel}>
-          <InlineSelect
-            label={text.outputLabel}
-            value={draft.outputType}
-            options={OUTPUT_OPTIONS}
-            onChange={(e) => setDraft({ outputType: e.target.value as OutputTypeId })}
-          />
-        </Control>
+        {promo ? (
+          <Control label={promoText.promoTypeLabel}>
+            <InlineSelect
+              label={promoText.promoTypeLabel}
+              value={draft.promoTypeId}
+              title={promoType?.summary}
+              options={PROMO_TYPE_OPTIONS}
+              onChange={(e) => setDraft({ promoTypeId: e.target.value as PromoTypeId })}
+            />
+          </Control>
+        ) : (
+          <Control label={text.categoryLabel}>
+            <InlineSelect
+              label={text.categoryLabel}
+              value={draft.categoryId ?? NO_CATEGORY}
+              options={categoryOptions(categories, NO_CATEGORY)}
+              onChange={(e) =>
+                setDraft({ categoryId: e.target.value === NO_CATEGORY ? null : e.target.value })
+              }
+            />
+          </Control>
+        )}
+        {outputs.length > 1 && (
+          <Control label={text.outputLabel}>
+            <InlineSelect
+              label={text.outputLabel}
+              value={draft.outputType}
+              options={outputs}
+              onChange={(e) => setDraft({ outputType: e.target.value as OutputTypeId })}
+            />
+          </Control>
+        )}
+        {isText && (
+          <Control label={promoText.copyKindLabel}>
+            <InlineSelect
+              label={promoText.copyKindLabel}
+              value={draft.copyKindId}
+              options={COPY_KIND_OPTIONS}
+              onChange={(e) => setDraft({ copyKindId: e.target.value as CopyKindId })}
+            />
+          </Control>
+        )}
+        {promo && promoType && promoType.formats.length > 0 && (
+          <Control label={promoText.formatLabel}>
+            <InlineSelect
+              label={promoText.formatLabel}
+              value={draft.formatId ?? ''}
+              options={promoType.formats.map((id) => {
+                const f = promoFormatById(id)!;
+                return { value: f.id, label: f.label };
+              })}
+              onChange={(e) => setDraft({ formatId: e.target.value as PromoFormatId })}
+            />
+          </Control>
+        )}
+        {promo && (
+          <Control label={promoText.platformLabel}>
+            <InlineSelect
+              label={promoText.platformLabel}
+              value={draft.platformId}
+              options={PLATFORM_OPTIONS}
+              onChange={(e) => {
+                const platform = promoPlatformById(e.target.value)!;
+                // Picking a platform also picks its usual format, when this promo type offers it.
+                const format =
+                  platform.format && promoType?.formats.includes(platform.format)
+                    ? { formatId: platform.format }
+                    : {};
+                setDraft({ platformId: platform.id, ...format });
+              }}
+            />
+          </Control>
+        )}
         <Control label={text.modelLabel}>
           <InlineSelect
             label={text.modelLabel}
@@ -186,17 +274,19 @@ export function GenerationComposer({
             />
           </Control>
         ) : (
-          <Control label={text.aspectLabel}>
-            <InlineSelect
-              label={text.aspectLabel}
-              value={draft.aspectRatio}
-              options={ASPECT_OPTIONS}
-              onChange={(e) => setDraft({ aspectRatio: e.target.value as AspectRatioId })}
-            />
-          </Control>
+          !promo && (
+            <Control label={text.aspectLabel}>
+              <InlineSelect
+                label={text.aspectLabel}
+                value={draft.aspectRatio}
+                options={ASPECT_OPTIONS}
+                onChange={(e) => setDraft({ aspectRatio: e.target.value as AspectRatioId })}
+              />
+            </Control>
+          )
         )}
       </div>
-      {model?.video && (
+      {model?.video && draft.outputType === 'video_loop' && (
         <Checkbox
           label={text.loopLabel}
           checked={draft.loop}
@@ -206,7 +296,13 @@ export function GenerationComposer({
 
       <TextAreaField
         label={text.messageLabel}
-        placeholder={text.messagePlaceholder}
+        placeholder={
+          isText
+            ? promoText.copyPlaceholder
+            : promo
+              ? promoText.messagePlaceholder
+              : text.messagePlaceholder
+        }
         rows={2}
         maxLength={GENERATION_LIMITS.messageMax}
         value={draft.message}

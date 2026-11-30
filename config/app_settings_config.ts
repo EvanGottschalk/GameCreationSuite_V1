@@ -14,6 +14,7 @@ import type { AccentIntensity, Density } from './theme_config';
 import { ASSETS_STORAGE_KEY, FILE_STORAGE_DIR, SELECTION_STORAGE_KEY } from './assets_config';
 import { GENERATION_STORAGE_KEY } from './generation_config';
 import { WORKSPACE_STORAGE_KEY } from './panel_config';
+import { AD_COMPOSER_STORAGE_KEY } from './promo_config';
 import { ACTIVE_PROJECT_STORAGE_KEY, PROJECTS_STORAGE_KEY } from './projects_config';
 import { UI_STORAGE_KEY } from './theme_config';
 
@@ -50,6 +51,7 @@ export const STORAGE_AREAS = [
       ASSETS_STORAGE_KEY,
       SELECTION_STORAGE_KEY,
       GENERATION_STORAGE_KEY,
+      AD_COMPOSER_STORAGE_KEY,
     ],
   },
   { id: 'layouts', label: 'Workspace layouts', keys: [WORKSPACE_STORAGE_KEY] },

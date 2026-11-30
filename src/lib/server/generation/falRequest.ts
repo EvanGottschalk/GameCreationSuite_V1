@@ -20,8 +20,10 @@ export function falInput(
     input[endpoint.imageField] = endpoint.imageField === 'image_urls' ? imageUrls : imageUrls[0];
   }
 
-  const aspect = model.aspect?.values[request.aspectRatio];
-  if (model.aspect && aspect) input[model.aspect.field] = aspect;
+  // An endpoint can override the model's aspect field (null: it takes none).
+  const aspectField = endpoint.aspect === undefined ? model.aspect : endpoint.aspect;
+  const aspect = aspectField?.values[request.aspectRatio];
+  if (aspectField && aspect) input[aspectField.field] = aspect;
 
   if (model.video) {
     const seconds = request.durationSeconds;

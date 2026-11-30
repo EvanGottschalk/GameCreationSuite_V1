@@ -18,16 +18,17 @@ import {
   checkGeneration,
   submitGeneration,
   TransientCheckError,
+  writeCopy,
 } from '@/lib/generation/generationClient';
 import type { Asset } from '@/lib/schemas/asset';
 import {
   generationDraftSchema,
   generationJobSchema,
-  type GenerateRequest,
   type GenerationDraft,
   type GenerationJob,
   type JobStatusResponse,
 } from '@/lib/schemas/generation';
+import type { PreparedRequest } from './prepareGeneration';
 
 const ACTIVE = new Set<GenerationJob['status']>(['submitting', 'queued', 'running']);
 export const isActive = (job: GenerationJob) => ACTIVE.has(job.status);
@@ -35,7 +36,7 @@ export const isActive = (job: GenerationJob) => ACTIVE.has(job.status);
 /** What the panel passes to start(): the request plus what the thread should remember. */
 export interface StartInput {
   projectId: string;
-  body: GenerateRequest;
+  request: PreparedRequest;
   draft: GenerationDraft;
   inputAssetIds: string[];
 }
@@ -56,7 +57,8 @@ interface GenerationState {
   /** Saves a finished result as an asset (once). */
   save: (
     jobId: string,
-    options: { categoryLabel: string | null; onReferenceBoard: boolean },
+    /** `label` names an untitled result: "New <label>" (its category, promo type, or copy kind). */
+    options: { label: string | null; onReferenceBoard: boolean },
   ) => Promise<Asset | null>;
   /** Removes an entry; its file is deleted unless it was saved. */
   discard: (jobId: string) => Promise<void>;
@@ -108,18 +110,26 @@ export const useGenerationStore = create<GenerationState>()(
             drafts: { ...s.drafts, [projectId]: { ...s.drafts[projectId], ...patch } },
           })),
 
-        start: async ({ projectId, body, draft, inputAssetIds }) => {
+        start: async ({ projectId, request, draft, inputAssetIds }) => {
+          const promo = draft.purpose === 'promo';
+          const { body } = request;
+          const media = request.kind === 'generate' ? request.body : null;
           const job: GenerationJob = {
             id: crypto.randomUUID(),
             projectId,
             createdAt: nowIso(),
             outputType: draft.outputType,
             modelId: body.modelId,
-            categoryId: draft.categoryId,
+            purpose: draft.purpose,
+            categoryId: promo ? null : draft.categoryId,
+            promoTypeId: promo ? draft.promoTypeId : null,
+            formatId: promo ? draft.formatId : null,
+            platformId: promo ? draft.platformId : null,
+            copyKindId: request.kind === 'copy' ? draft.copyKindId : null,
             message: body.message,
-            aspectRatio: draft.aspectRatio,
-            durationSeconds: body.durationSeconds,
-            loop: draft.loop,
+            aspectRatio: media?.aspectRatio ?? 'auto',
+            durationSeconds: media?.durationSeconds,
+            loop: !!media?.loop,
             inputAssetIds,
             basedOnAssetId: draft.basedOnAssetId,
             status: 'submitting',
@@ -133,8 +143,19 @@ export const useGenerationStore = create<GenerationState>()(
           set((s) => ({ jobs: [...s.jobs.filter((j) => !drop.has(j.id)), job] }));
           void Promise.all(unsavedFiles(dropped).map(deleteFile));
 
+          // Ad copy: Claude answers in one request.
+          if (request.kind === 'copy') {
+            try {
+              const res = await writeCopy(request.body);
+              patchJob(job.id, { status: 'succeeded', outputText: res.text, prompt: res.prompt });
+            } catch (error) {
+              patchJob(job.id, { status: 'failed', error: (error as Error).message });
+            }
+            return get().jobs.find((j) => j.id === job.id)!;
+          }
+
           try {
-            const res = await submitGeneration(body);
+            const res = await submitGeneration(request.body);
             patchJob(job.id, {
               status: 'queued',
               providerJobId: res.jobId,
@@ -184,10 +205,12 @@ export const useGenerationStore = create<GenerationState>()(
           }
         },
 
-        save: async (jobId, { categoryLabel, onReferenceBoard }) => {
+        save: async (jobId, { label, onReferenceBoard }) => {
           const job = get().jobs.find((j) => j.id === jobId);
-          const kind = job ? OUTPUT_ASSET_KIND[job.outputType] : undefined;
-          if (!job?.output || !kind) return null;
+          if (!job) return null;
+          const isText = job.outputType === 'text';
+          const kind = isText ? 'text' : OUTPUT_ASSET_KIND[job.outputType];
+          if (!kind || (isText ? !job.outputText : !job.output)) return null;
           const assets = useAssetStore.getState();
           const existing = job.savedAssetId
             ? assets.assets.find((a) => a.id === job.savedAssetId)
@@ -204,16 +227,15 @@ export const useGenerationStore = create<GenerationState>()(
             ? assets.assets.find((a) => a.id === job.basedOnAssetId)
             : undefined;
           // fal returns image sizes; otherwise (videos, Cloudflare images) they're read here.
-          const file =
-            kind === 'video' || !job.output.width
-              ? {
-                  ...job.output,
-                  ...(await probeMediaUrl(fileUrl(job.output.key), job.output.mimeType)),
-                }
-              : job.output;
+          const output = job.output;
+          const file = !output
+            ? null
+            : kind === 'video' || !output.width
+              ? { ...output, ...(await probeMediaUrl(fileUrl(output.key), output.mimeType)) }
+              : output;
           const asset = await assets.addGenerated({
             projectId: job.projectId,
-            name: (basedOn?.name ?? generatedAssetName(job.message, categoryLabel)).slice(
+            name: (basedOn?.name ?? generatedAssetName(job.message, label)).slice(
               0,
               ASSET_LIMITS.nameMax,
             ),
@@ -221,12 +243,12 @@ export const useGenerationStore = create<GenerationState>()(
               0,
               ASSET_LIMITS.descriptionMax,
             ),
-            purpose: 'game',
-            categoryId: job.categoryId,
-            promoType: null,
+            purpose: job.purpose,
+            categoryId: job.purpose === 'promo' ? null : job.categoryId,
+            promoType: job.promoTypeId,
             tags: basedOn?.tags ?? [],
             kind,
-            text: null,
+            text: isText ? job.outputText!.slice(0, ASSET_LIMITS.textMax) : null,
             file,
             source: 'generated',
             lineage: {

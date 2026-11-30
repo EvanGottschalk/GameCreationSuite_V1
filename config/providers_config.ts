@@ -45,10 +45,10 @@ export const PROVIDERS: Provider[] = [
   {
     id: 'anthropic',
     label: 'Anthropic (Claude)',
-    purpose: 'Writes ad copy for promotional materials.',
+    purpose: 'Writes ad copy for promotional materials, and the text in the Ad Composer.',
     envKeys: ['ANTHROPIC_API_KEY'],
-    keyHelp: 'Create a key at console.anthropic.com → API Keys.',
-    available: false,
+    keyHelp: 'Create a key at platform.claude.com → API Keys.',
+    available: true,
   },
 ];
 
@@ -73,6 +73,16 @@ export interface ModelEndpoint {
   maxImages: number;
   /** Where the images go. Endpoints with maxImages 0 have none. */
   imageField?: ImageField;
+  /** Only used for these output types (e.g. text-to-video for commercials, never for loops). */
+  for?: OutputTypeId[];
+  /** Overrides the model's `aspect` for this endpoint (image-to-video takes the image's shape). */
+  aspect?: AspectField | null;
+}
+
+/** fal: how an aspect ratio is passed. A value is a preset name or a custom size. */
+export interface AspectField {
+  field: string;
+  values: Partial<Record<AspectRatioId, string | { width: number; height: number }>>;
 }
 
 export interface ModelInfo {
@@ -88,7 +98,7 @@ export interface ModelInfo {
   /** Sent with every request to this model. */
   input?: Record<string, unknown>;
   /** How an aspect ratio is passed (fal). "Model default" (`auto`) leaves the field out. */
-  aspect?: { field: string; values: Partial<Record<AspectRatioId, string>> };
+  aspect?: AspectField;
   /** Cloudflare: output `width` and `height` per aspect ratio. "Model default" sends neither. */
   sizes?: Partial<Record<AspectRatioId, { width: number; height: number }>>;
   /** Cloudflare: the request body is JSON or multipart form data. */
@@ -104,24 +114,42 @@ const CLOUDFLARE_SIZES: Partial<Record<AspectRatioId, { width: number; height: n
   '1:1': { width: 1024, height: 1024 },
   '4:3': { width: 1024, height: 768 },
   '3:4': { width: 768, height: 1024 },
+  '4:5': { width: 1024, height: 1280 },
   '16:9': { width: 1344, height: 768 },
   '9:16': { width: 768, height: 1344 },
 };
 
-// fal's preset sizes for models that take `image_size` instead of `aspect_ratio`.
-const IMAGE_SIZE_PRESETS: Partial<Record<AspectRatioId, string>> = {
+// fal's preset sizes for models that take `image_size` instead of `aspect_ratio`. 4:5 has no
+// preset, so it's sent as a custom size.
+const IMAGE_SIZE_PRESETS: AspectField['values'] = {
   '1:1': 'square_hd',
   '4:3': 'landscape_4_3',
   '3:4': 'portrait_4_3',
+  '4:5': { width: 1024, height: 1280 },
   '16:9': 'landscape_16_9',
   '9:16': 'portrait_16_9',
 };
-const ASPECT_RATIO_VALUES: Partial<Record<AspectRatioId, string>> = {
+const ASPECT_RATIO_VALUES: AspectField['values'] = {
   '1:1': '1:1',
   '4:3': '4:3',
   '3:4': '3:4',
+  '4:5': '4:5',
   '16:9': '16:9',
   '9:16': '9:16',
+};
+// FLUX.1 Kontext has no 4:5; it makes 3:4 and the Ad Composer crops to the format.
+const KONTEXT_ASPECT_VALUES: AspectField['values'] = { ...ASPECT_RATIO_VALUES, '4:5': '3:4' };
+// Kling text-to-video makes 16:9, 9:16, or 1:1; other shapes use the nearest.
+const KLING_ASPECT: AspectField = {
+  field: 'aspect_ratio',
+  values: {
+    '1:1': '1:1',
+    '4:3': '16:9',
+    '3:4': '9:16',
+    '4:5': '1:1',
+    '16:9': '16:9',
+    '9:16': '9:16',
+  },
 };
 
 // Models offered in the pickers, grouped by provider. fal endpoint ids and input fields were
@@ -172,7 +200,7 @@ export const MODELS: ModelInfo[] = [
     ],
     promptMaxChars: 4000,
     input: { num_images: 1, output_format: 'png' },
-    aspect: { field: 'aspect_ratio', values: ASPECT_RATIO_VALUES },
+    aspect: { field: 'aspect_ratio', values: KONTEXT_ASPECT_VALUES },
   },
   {
     id: 'fal-ai/flux-2-pro',
@@ -211,9 +239,17 @@ export const MODELS: ModelInfo[] = [
     id: 'fal-ai/kling-video/v2.5-turbo/pro/image-to-video',
     provider: 'fal',
     label: 'Kling 2.5 Turbo Pro',
-    description: 'Animates the first ticked image. Fast, good motion.',
-    outputTypes: ['video_loop'],
+    description:
+      'Animates the first ticked image (or, for commercials, works from text alone). Fast, good motion.',
+    outputTypes: ['video_loop', 'video'],
     endpoints: [
+      {
+        id: 'fal-ai/kling-video/v2.5-turbo/pro/text-to-video',
+        minImages: 0,
+        maxImages: 0,
+        for: ['video'],
+        aspect: KLING_ASPECT,
+      },
       {
         id: 'fal-ai/kling-video/v2.5-turbo/pro/image-to-video',
         minImages: 1,
@@ -228,9 +264,17 @@ export const MODELS: ModelInfo[] = [
     id: 'fal-ai/kling-video/v3/standard/image-to-video',
     provider: 'fal',
     label: 'Kling 3.0 Standard',
-    description: 'Animates the first ticked image. Newer model, smoother motion.',
-    outputTypes: ['video_loop'],
+    description:
+      'Animates the first ticked image (or, for commercials, works from text alone). Newer model, smoother motion.',
+    outputTypes: ['video_loop', 'video'],
     endpoints: [
+      {
+        id: 'fal-ai/kling-video/v3/standard/text-to-video',
+        minImages: 0,
+        maxImages: 0,
+        for: ['video'],
+        aspect: KLING_ASPECT,
+      },
       {
         id: 'fal-ai/kling-video/v3/standard/image-to-video',
         minImages: 1,
@@ -300,6 +344,36 @@ export const MODELS: ModelInfo[] = [
     requestFormat: 'json',
     input: { steps: 4 },
   },
+
+  // Anthropic (Claude) writes ad copy. Ids from platform.claude.com's model list (2026-11-30).
+  // Each takes up to COPY_IMAGES_MAX reference images (config/promo_config.ts).
+  {
+    id: 'claude-opus-5-5',
+    provider: 'anthropic',
+    label: 'Claude Opus 5.5',
+    description: 'Anthropic’s most capable everyday model. The best writing.',
+    outputTypes: ['text'],
+    endpoints: [{ id: 'claude-opus-5-5', minImages: 0, maxImages: 4, imageField: 'image_urls' }],
+    promptMaxChars: 20000,
+  },
+  {
+    id: 'claude-sonnet-5-5',
+    provider: 'anthropic',
+    label: 'Claude Sonnet 5.5',
+    description: 'Strong, natural copy for about half the price of Opus.',
+    outputTypes: ['text'],
+    endpoints: [{ id: 'claude-sonnet-5-5', minImages: 0, maxImages: 4, imageField: 'image_urls' }],
+    promptMaxChars: 20000,
+  },
+  {
+    id: 'claude-haiku-5-5',
+    provider: 'anthropic',
+    label: 'Claude Haiku 5.5',
+    description: 'Fast and very cheap. Good for quick drafts of short copy.',
+    outputTypes: ['text'],
+    endpoints: [{ id: 'claude-haiku-5-5', minImages: 0, maxImages: 4, imageField: 'image_urls' }],
+    promptMaxChars: 20000,
+  },
 ];
 
 // ─── Cloudflare Workers AI ─────────────────────────────────────────────────────
@@ -316,6 +390,8 @@ export const CLOUDFLARE_FREE_NEURONS_PER_DAY = 10_000;
 export const DEFAULT_MODELS: Partial<Record<OutputTypeId, string>> = {
   image: 'fal-ai/nano-banana-pro',
   video_loop: 'fal-ai/kling-video/v2.5-turbo/pro/image-to-video',
+  video: 'fal-ai/kling-video/v2.5-turbo/pro/image-to-video',
+  text: 'claude-opus-5-5',
 };
 
 // fal's generated files are downloaded into our own storage. Only these hosts (and their

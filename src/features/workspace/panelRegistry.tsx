@@ -1,4 +1,4 @@
-import type { FunctionComponent } from 'react';
+import { useCallback, type FunctionComponent } from 'react';
 import type { IDockviewPanelProps } from 'dockview-react';
 import { type PanelId, type PresetStep } from '@config/panel_config';
 import { AssetLibraryPanel } from '@/features/assets/panels/AssetLibraryPanel';
@@ -21,6 +21,12 @@ function placeholderFor(id: PanelId): PanelComponent {
   return Placeholder;
 }
 
+/** The Generation panel. A preset's `mode` is applied once, then removed from the panel's params. */
+function GenerationPanelView({ params, api }: PanelProps) {
+  const clearMode = useCallback(() => api.updateParameters({ mode: undefined }), [api]);
+  return <GenerationPanel params={params} clearMode={clearMode} />;
+}
+
 /**
  * Maps each panel type id (config/panel_config.ts) to the component dockview renders for it.
  * Titles, icons, and sizes come from PANELS in config; this only supplies the components.
@@ -28,7 +34,7 @@ function placeholderFor(id: PanelId): PanelComponent {
  */
 export const PANEL_COMPONENTS: Record<PanelId, PanelComponent> = {
   referenceBoard: ReferenceBoardPanel,
-  generation: ({ params }: PanelProps) => <GenerationPanel params={params} />,
+  generation: GenerationPanelView,
   assetLibrary: AssetLibraryPanel,
   preview: PreviewPanel,
   inspector: InspectorPanel,

@@ -62,7 +62,7 @@ export async function handleGenerate(
       mimeTypeForKey(image.fileKey)?.startsWith('image/');
     if (!ok) return fail(400, GENERATION_ERRORS.badRequest);
   }
-  const picked = pickEndpoint(model, req.images.length);
+  const picked = pickEndpoint(model, req.images.length, req.outputType);
   if (!picked) return fail(400, GENERATION_ERRORS.needsImage);
 
   const { prompt, shortened } = buildPrompt(
@@ -86,7 +86,8 @@ export async function handleGenerate(
       images,
       aspectRatio: req.aspectRatio,
       durationSeconds: req.durationSeconds,
-      loop: req.loop,
+      // Only loops end on their first frame; commercials don't.
+      loop: req.outputType === 'video_loop' && req.loop,
     });
     // Synchronous providers finished already: store the file so the first check finds it.
     if (file) await storeGeneratedFile(file, { projectId: req.projectId, jobId, kind }, storage);

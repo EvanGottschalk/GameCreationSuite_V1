@@ -10,13 +10,17 @@ import {
   OUTPUT_TYPES,
   PROMPT_TEMPLATE,
 } from '@config/generation_config';
-import { DEFAULT_MODELS, MODELS } from '@config/providers_config';
+import { DEFAULT_MODELS, MODELS, type ModelInfo } from '@config/providers_config';
 import { useAssetStore, setAssetRepository } from '@/features/assets/assetStore';
 import { useGenerationStore } from '@/features/generation/generationStore';
-import { defaultDraft, prepareGeneration } from '@/features/generation/prepareGeneration';
+import {
+  defaultDraft,
+  prepareGeneration,
+  type PreparedGeneration,
+} from '@/features/generation/prepareGeneration';
 import { resolveCategories } from '@/features/projects/categories';
 import { buildPrompt, type PromptInput } from '@/lib/generation/promptBuilder';
-import { findModel, pickEndpoint } from '@/lib/models';
+import { endpointsFor, findModel, makesExactly, pickEndpoint } from '@/lib/models';
 import { createLocalAssetRepository } from '@/lib/repositories/localAssetRepository';
 import type { Asset } from '@/lib/schemas/asset';
 import type { GenerateRequest } from '@/lib/schemas/generation';
@@ -148,10 +152,13 @@ const imageKey = (n: number) => `p1/${String(n).padStart(8, '0')}-e89b-42d3-a456
 describe('model catalog', () => {
   it('covers every image count from each model’s minimum to its maximum', () => {
     for (const m of MODELS) {
-      const min = Math.min(...m.endpoints.map((e) => e.minImages));
-      const max = Math.max(...m.endpoints.map((e) => e.maxImages));
-      for (let n = min; n <= max; n++)
-        expect(pickEndpoint(m, n), `${m.id} with ${n}`).not.toBeNull();
+      for (const type of m.outputTypes) {
+        const endpoints = endpointsFor(m, type);
+        const min = Math.min(...endpoints.map((e) => e.minImages));
+        const max = Math.max(...endpoints.map((e) => e.maxImages));
+        for (let n = min; n <= max; n++)
+          expect(pickEndpoint(m, n, type), `${m.id} ${type} with ${n}`).not.toBeNull();
+      }
       for (const e of m.endpoints) {
         expect(e.minImages).toBeLessThanOrEqual(e.maxImages);
         if (e.maxImages > 0) expect(e.imageField, e.id).toBeDefined();
@@ -221,17 +228,15 @@ describe('fal.ai input', () => {
 
   it('makes video loops end on their first frame, with a supported length', () => {
     const kling = model(KLING);
+    const i2v = (m: ModelInfo) => m.endpoints.find((e) => !e.for)!;
     expect(
-      falInput(
-        { ...base, model: kling, endpoint: kling.endpoints[0], loop: true, durationSeconds: 10 },
-        ['start'],
-      ),
+      falInput({ ...base, model: kling, endpoint: i2v(kling), loop: true, durationSeconds: 10 }, [
+        'start',
+      ]),
     ).toEqual({ prompt: 'p', image_url: 'start', tail_image_url: 'start', duration: '10' });
     const k3 = model(KLING3);
     expect(
-      falInput({ ...base, model: k3, endpoint: k3.endpoints[0], loop: true, durationSeconds: 7 }, [
-        's',
-      ]),
+      falInput({ ...base, model: k3, endpoint: i2v(k3), loop: true, durationSeconds: 7 }, ['s']),
     ).toEqual({
       generate_audio: false,
       prompt: 'p',
@@ -239,9 +244,34 @@ describe('fal.ai input', () => {
       end_image_url: 's',
       duration: '5',
     });
+    expect(falInput({ ...base, model: kling, endpoint: i2v(kling) }, ['s'])).not.toHaveProperty(
+      'tail_image_url',
+    );
+  });
+
+  it('makes commercials from text in the chosen shape, never as loops', () => {
+    const kling = model(KLING);
+    const picked = pickEndpoint(kling, 0, 'video')!;
+    expect(picked.endpoint.id).toBe('fal-ai/kling-video/v2.5-turbo/pro/text-to-video');
+    expect(pickEndpoint(kling, 0, 'video_loop')).toBeNull();
+    expect(pickEndpoint(kling, 2, 'video')?.endpoint.id).toBe(KLING);
     expect(
-      falInput({ ...base, model: kling, endpoint: kling.endpoints[0] }, ['s']),
-    ).not.toHaveProperty('tail_image_url');
+      falInput({ ...base, model: kling, endpoint: picked.endpoint, aspectRatio: '4:5' }, []),
+    ).toEqual({ prompt: 'p', aspect_ratio: '1:1', duration: '5' });
+  });
+
+  it('sends 4:5 as each model can take it', () => {
+    const at45 = (id: string) => {
+      const m = model(id);
+      return falInput({ ...base, model: m, endpoint: m.endpoints[0], aspectRatio: '4:5' }, []);
+    };
+    expect(at45(NANO_PRO)).toMatchObject({ aspect_ratio: '4:5' });
+    expect(at45(KONTEXT)).toMatchObject({ aspect_ratio: '3:4' });
+    expect(at45(FLUX2)).toMatchObject({ image_size: { width: 1024, height: 1280 } });
+    expect(makesExactly(model(KONTEXT), model(KONTEXT).endpoints[0], '4:5')).toBe(false);
+    expect(makesExactly(model(NANO_PRO), model(NANO_PRO).endpoints[0], '4:5')).toBe(true);
+    const klein = model('@cf/black-forest-labs/flux-2-klein-4b');
+    expect(makesExactly(klein, klein.endpoints[0], '4:5')).toBe(true);
   });
 
   it('reads the first file of a result, or why there isn’t one', () => {
@@ -459,7 +489,11 @@ describe('Cloudflare Workers AI', () => {
       }),
     ).not.toBeNull();
     expect(providerKeyStatus({ FAL_KEY: 'k', CLOUDFLARE_ACCOUNT_ID: 'a' })).toEqual({
-      providers: { fal: { keyConfigured: true }, cloudflare: { keyConfigured: false } },
+      providers: {
+        fal: { keyConfigured: true },
+        cloudflare: { keyConfigured: false },
+        anthropic: { keyConfigured: false },
+      },
     });
   });
 });
@@ -471,6 +505,7 @@ describe('Prompt Builder', () => {
     loop: true,
     message: 'a sealed parcel',
     category: { label: 'Item', description: 'Something a player can hold.' },
+    promo: null,
     project: {
       name: 'Neon Courier',
       description: 'Rain and neon.',
@@ -786,6 +821,9 @@ describe('GET /api/generate/<jobId>', () => {
 });
 
 // ─── Panel logic and the store ─────────────────────────────────────────────────
+/** The image/video request a prepared generation would send, if any. */
+const bodyOf = (p: PreparedGeneration) => (p.request?.kind === 'generate' ? p.request.body : null);
+
 describe('preparing a generation', () => {
   const categories = resolveCategories(project.settings);
   let n = 0;
@@ -831,9 +869,9 @@ describe('preparing a generation', () => {
     const ticked = [notes[2], images[0], notes[5], images[7], notes[9], images[4]].map((a) => a.id);
     const prepared = prepareGeneration(ctx(ticked));
     expect(prepared.problem).toBeNull();
-    expect(prepared.body?.notes.map((x) => x.name)).toEqual(['Note 3', 'Note 6', 'Note 10']);
-    expect(prepared.body?.images.map((x) => x.name)).toEqual(['Image 1', 'Image 8', 'Image 5']);
-    expect(prepared.body?.category?.label).toBe(
+    expect(bodyOf(prepared)?.notes.map((x) => x.name)).toEqual(['Note 3', 'Note 6', 'Note 10']);
+    expect(bodyOf(prepared)?.images.map((x) => x.name)).toEqual(['Image 1', 'Image 8', 'Image 5']);
+    expect(bodyOf(prepared)?.category?.label).toBe(
       BUILT_IN_CATEGORIES.find((c) => c.id === 'item')!.label,
     );
     expect(prepared.inputAssetIds).toHaveLength(6);
@@ -847,18 +885,18 @@ describe('preparing a generation', () => {
         KONTEXT,
       ),
     );
-    expect(capped.body?.images).toHaveLength(4);
+    expect(bodyOf(capped)?.images).toHaveLength(4);
     expect(capped.hints).toContain(
       GENERATION_PANEL_TEXT.imagesCapped('FLUX.1 Kontext [pro]', 4, 6),
     );
     expect(prepareGeneration(ctx([], NANO_PRO, { message: '' }))).toMatchObject({
-      body: null,
+      request: null,
       problem: GENERATION_PANEL_TEXT.needsInput,
     });
     expect(
       prepareGeneration(ctx([notes[0].id], KLING, { outputType: 'video_loop' })),
     ).toMatchObject({
-      body: null,
+      request: null,
       problem: GENERATION_PANEL_TEXT.needsImage,
     });
     const withVideo = prepareGeneration(
@@ -868,8 +906,8 @@ describe('preparing a generation', () => {
       GENERATION_PANEL_TEXT.startFrame('Image 2', 1),
       GENERATION_PANEL_TEXT.videosDescribed,
     ]);
-    expect(withVideo.body?.images.map((i) => i.name)).toEqual(['Image 2']);
-    expect(withVideo.body?.durationSeconds).toBe(5);
+    expect(bodyOf(withVideo)?.images.map((i) => i.name)).toEqual(['Image 2']);
+    expect(bodyOf(withVideo)?.durationSeconds).toBe(5);
   });
 
   it('names saved results after their instructions', () => {
@@ -919,7 +957,7 @@ describe('generation store', () => {
     const store = useGenerationStore.getState();
     const job = await store.start({
       projectId: 'p1',
-      body: request(),
+      request: { kind: 'generate', body: request() },
       draft: { ...defaultDraft(project), categoryId: 'item' },
       inputAssetIds: inputs,
     });
@@ -931,7 +969,7 @@ describe('generation store', () => {
       output: { key: `p1/${JOB}.png` },
     });
 
-    const asset = await store.save(job.id, { categoryLabel: 'Item', onReferenceBoard: false });
+    const asset = await store.save(job.id, { label: 'Item', onReferenceBoard: false });
     expect(asset).toMatchObject({
       source: 'generated',
       kind: 'image',
@@ -947,7 +985,7 @@ describe('generation store', () => {
       },
     });
     // Saving twice doesn't make a second asset.
-    expect((await store.save(job.id, { categoryLabel: 'Item', onReferenceBoard: false }))?.id).toBe(
+    expect((await store.save(job.id, { label: 'Item', onReferenceBoard: false }))?.id).toBe(
       asset!.id,
     );
     expect(useAssetStore.getState().assets).toHaveLength(1);
@@ -957,7 +995,7 @@ describe('generation store', () => {
     expect(calls.filter((c) => c.startsWith('DELETE'))).toHaveLength(0);
     const second = await store.start({
       projectId: 'p1',
-      body: request(),
+      request: { kind: 'generate', body: request() },
       draft: defaultDraft(project),
       inputAssetIds: [],
     });
@@ -976,7 +1014,7 @@ describe('generation store', () => {
     );
     const job = await useGenerationStore.getState().start({
       projectId: 'p1',
-      body: request(),
+      request: { kind: 'generate', body: request() },
       draft: defaultDraft(project),
       inputAssetIds: [],
     });

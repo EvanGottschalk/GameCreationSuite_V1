@@ -1,5 +1,8 @@
 import { GENERATE_ROUTE, GENERATION_ERRORS, JOB_QUERY } from '@config/generation_config';
+import { COPY_ROUTE } from '@config/promo_config';
 import type {
+  CopyRequest,
+  CopyResponse,
   GenerateRequest,
   GenerateResponse,
   GenerationJob,
@@ -25,6 +28,27 @@ export async function submitGeneration(body: GenerateRequest): Promise<GenerateR
   };
   if (!res.ok || !data.jobId) throw new Error(data.error ?? GENERATION_ERRORS.noAnswer);
   return data as GenerateResponse;
+}
+
+/** Asks Claude for ad copy. Throws an Error whose message explains what went wrong. */
+export async function writeCopy(body: CopyRequest): Promise<CopyResponse> {
+  let res: Response;
+  try {
+    res = await fetch(COPY_ROUTE, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new Error(GENERATION_ERRORS.network);
+  }
+  const data = (await res.json().catch(() => ({}))) as Partial<CopyResponse> & {
+    error?: string;
+  };
+  if (!res.ok || typeof data.text !== 'string') {
+    throw new Error(data.error ?? GENERATION_ERRORS.noAnswer);
+  }
+  return data as CopyResponse;
 }
 
 /** A job that couldn't be checked right now (try again later), as opposed to one that failed. */

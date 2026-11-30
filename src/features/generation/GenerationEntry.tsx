@@ -1,8 +1,17 @@
 'use client';
 
-import { BookmarkPlus, Check, ExternalLink, RefreshCw, Trash2, TriangleAlert } from 'lucide-react';
+import {
+  BookmarkPlus,
+  Check,
+  Copy,
+  ExternalLink,
+  RefreshCw,
+  Trash2,
+  TriangleAlert,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { GENERATION_PANEL_TEXT, OUTPUT_TYPES } from '@config/generation_config';
+import { PROMO_PANEL_TEXT, promoFormatById } from '@config/promo_config';
 import { Button } from '@/components/ui/Button';
 import { Pill } from '@/components/ui/Pill';
 import { fileUrl } from '@/lib/files/fileClient';
@@ -11,6 +20,7 @@ import type { GenerationJob } from '@/lib/schemas/generation';
 import { isActive } from './generationStore';
 
 const text = GENERATION_PANEL_TEXT;
+const promoText = PROMO_PANEL_TEXT;
 
 /** The CSS aspect ratio a pending result reserves ("Model default" shows a square). */
 const cssAspect = (id: GenerationJob['aspectRatio']) =>
@@ -47,17 +57,26 @@ export interface EntryActions {
 /** One generation in the thread: what was asked, then the result (or its progress). */
 export function GenerationEntry({
   job,
-  categoryLabel,
+  subject,
   actions,
 }: {
   job: GenerationJob;
-  categoryLabel: string;
+  /** What it made: its category, promo type, or copy kind. */
+  subject: string;
   actions: EntryActions;
 }) {
   const reducedMotion = usePrefersReducedMotion();
   const outputLabel = OUTPUT_TYPES.find((t) => t.id === job.outputType)?.label ?? job.outputType;
   const modelLabel = findModel(job.modelId)?.label ?? job.modelId;
+  const formatLabel = job.outputType !== 'text' ? promoFormatById(job.formatId)?.label : undefined;
   const saved = !!job.savedAssetId;
+  const isText = job.outputType === 'text';
+  const [copied, setCopied] = useState(false);
+  const copyText = async () => {
+    if (!job.outputText) return;
+    await navigator.clipboard?.writeText(job.outputText).catch(() => undefined);
+    setCopied(true);
+  };
 
   return (
     <li data-job={job.id} data-status={job.status} className="flex flex-col gap-2">
@@ -66,8 +85,8 @@ export function GenerationEntry({
           {job.message || <span className="text-fg-muted">{text.noMessage}</span>}
         </p>
         <div className="flex flex-wrap gap-1">
-          <Pill>{categoryLabel}</Pill>
-          <Pill>{outputLabel}</Pill>
+          <Pill>{subject}</Pill>
+          {formatLabel ? <Pill>{formatLabel}</Pill> : !isText && <Pill>{outputLabel}</Pill>}
           <Pill>{modelLabel}</Pill>
           <Pill>{text.references(job.inputAssetIds.length)}</Pill>
         </div>
@@ -76,8 +95,8 @@ export function GenerationEntry({
       {isActive(job) && (
         <div
           role="status"
-          style={{ aspectRatio: cssAspect(job.aspectRatio) }}
-          className="flex w-full max-w-64 flex-col items-center justify-center gap-2 rounded-tile border border-dashed border-line-strong bg-surface-sunken"
+          style={isText ? undefined : { aspectRatio: cssAspect(job.aspectRatio) }}
+          className="flex min-h-20 w-full max-w-64 flex-col items-center justify-center gap-2 rounded-tile border border-dashed border-line-strong bg-surface-sunken"
         >
           <span className="size-2 animate-pulse rounded-full bg-signal shadow-signal" aria-hidden />
           <p className="px-3 text-center text-xs text-fg-muted">{statusText(job)}</p>
@@ -108,12 +127,19 @@ export function GenerationEntry({
         </div>
       )}
 
-      {job.status === 'succeeded' && job.output && (
+      {job.status === 'succeeded' && (job.output || job.outputText) && (
         <div className="flex flex-col gap-2">
-          {job.output.mimeType.startsWith('video/') ? (
+          {!job.output ? (
+            <div
+              aria-label={text.resultLabel(subject)}
+              className="max-w-prose rounded-tile border border-line bg-surface-sunken px-3 py-2.5 text-sm leading-relaxed whitespace-pre-wrap text-fg"
+            >
+              {job.outputText}
+            </div>
+          ) : job.output.mimeType.startsWith('video/') ? (
             <video
               src={fileUrl(job.output.key)}
-              aria-label={text.resultLabel(categoryLabel)}
+              aria-label={text.resultLabel(subject)}
               controls
               loop
               muted
@@ -125,7 +151,7 @@ export function GenerationEntry({
             // eslint-disable-next-line @next/next/no-img-element -- generated files from /api/files
             <img
               src={fileUrl(job.output.key)}
-              alt={text.resultLabel(categoryLabel)}
+              alt={text.resultLabel(subject)}
               width={job.output.width}
               height={job.output.height}
               className="h-auto max-h-80 w-fit max-w-full rounded-tile border border-line bg-surface-sunken object-contain"
@@ -163,6 +189,16 @@ export function GenerationEntry({
             <Button size="sm" onClick={actions.onUseAsReference}>
               {text.useAsReference}
             </Button>
+            {isText && (
+              <Button
+                size="sm"
+                variant="ghost"
+                icon={<Copy size={14} aria-hidden />}
+                onClick={() => void copyText()}
+              >
+                {copied ? promoText.copied : promoText.copy}
+              </Button>
+            )}
             <Button
               size="sm"
               variant="ghost"

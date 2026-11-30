@@ -166,7 +166,11 @@ describe('providerKeyStatus', () => {
   it('reports whether each available provider key is set, never the key', () => {
     const res = providerKeyStatus({ FAL_KEY: 'secret-value', ANTHROPIC_API_KEY: 'other' });
     expect(res).toEqual({
-      providers: { fal: { keyConfigured: true }, cloudflare: { keyConfigured: false } },
+      providers: {
+        fal: { keyConfigured: true },
+        cloudflare: { keyConfigured: false },
+        anthropic: { keyConfigured: true },
+      },
     });
     expect(JSON.stringify(res)).not.toContain('secret-value');
   });

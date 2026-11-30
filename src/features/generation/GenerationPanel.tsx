@@ -1,15 +1,25 @@
 'use client';
 
-import { Sparkles } from 'lucide-react';
+import { Gamepad2, Megaphone, Sparkles } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   DEFAULT_VIDEO_SECONDS,
   GENERATION_LIMITS,
   GENERATION_PANEL_TEXT,
   GENERATION_TOAST_TEXT,
+  type GenerationPurpose,
 } from '@config/generation_config';
-import { GENERATION_MODE_TEXT, type PresetStep } from '@config/panel_config';
+import { type PresetStep } from '@config/panel_config';
+import {
+  copyKindById,
+  DEFAULT_COPY_KIND_ID,
+  DEFAULT_PROMO_PLATFORM_ID,
+  DEFAULT_PROMO_TYPE_ID,
+  PROMO_PANEL_TEXT,
+  promoTypeById,
+} from '@config/promo_config';
 import { providerEnvKeys, providerLabel } from '@config/providers_config';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { pickAssets } from '@/features/assets/assetQuery';
 import { useCategories, useProjectAssets } from '@/features/assets/hooks';
 import { PanelEmpty, PanelShell } from '@/features/assets/PanelShell';
@@ -21,16 +31,27 @@ import type { GenerationDraft, GenerationJob } from '@/lib/schemas/generation';
 import { toast } from '@/stores/toastStore';
 import { GenerationComposer } from './GenerationComposer';
 import { GenerationEntry } from './GenerationEntry';
-import { isActive, tickAsset, useGenerationStore } from './generationStore';
+import { isActive, tickAsset, useGenerationStore, type StartInput } from './generationStore';
 import { useGenerationDraft, useProjectJobs } from './hooks';
 import { prepareGeneration } from './prepareGeneration';
 
 const text = GENERATION_PANEL_TEXT;
+const promoText = PROMO_PANEL_TEXT;
+
+const PURPOSE_OPTIONS: { value: GenerationPurpose; label: string; icon: typeof Gamepad2 }[] = [
+  { value: 'game', label: promoText.purposes.game, icon: Gamepad2 },
+  { value: 'promo', label: promoText.purposes.promo, icon: Megaphone },
+];
 
 /** The form values a past job was made with (for Regenerate / Try again). */
 function draftFromJob(job: GenerationJob): GenerationDraft {
   return {
+    purpose: job.purpose,
     categoryId: job.categoryId,
+    promoTypeId: job.promoTypeId ?? DEFAULT_PROMO_TYPE_ID,
+    formatId: job.formatId,
+    platformId: job.platformId ?? DEFAULT_PROMO_PLATFORM_ID,
+    copyKindId: job.copyKindId ?? DEFAULT_COPY_KIND_ID,
     outputType: job.outputType,
     models: { [job.outputType]: job.modelId },
     aspectRatio: job.aspectRatio,
@@ -41,11 +62,27 @@ function draftFromJob(job: GenerationJob): GenerationDraft {
   };
 }
 
+/** What a job made, in a word or two: its category, promo type, or (ad copy) copy kind. */
+export function jobSubject(job: GenerationJob, categoryLabel: (id: string | null) => string) {
+  if (job.purpose !== 'promo') return categoryLabel(job.categoryId);
+  if (job.outputType === 'text') {
+    return copyKindById(job.copyKindId)?.label ?? promoText.copyResultLabel;
+  }
+  return promoTypeById(job.promoTypeId)?.label ?? promoText.purposes.promo;
+}
+
+export interface GenerationPanelProps {
+  params?: PresetStep['params'];
+  /** Clears the preset's one-time `mode` once it has been applied. */
+  clearMode?: () => void;
+}
+
 /**
  * The Generation panel: a thread of past generations (with Save, Use as reference, Regenerate,
- * Discard) above a form that uses the ticked references. Jobs are polled by the Workspace.
+ * Discard) above a form that uses the ticked references. Game asset or Promotional mode; a layout
+ * preset can open it in either (`params.mode`). Jobs are polled by the Workspace.
  */
-export function GenerationPanel({ params }: { params?: PresetStep['params'] }) {
+export function GenerationPanel({ params, clearMode }: GenerationPanelProps) {
   const project = useWorkspaceProject();
   const assets = useProjectAssets(project.id);
   const selectedIds = useSelectedIds(project.id);
@@ -55,6 +92,14 @@ export function GenerationPanel({ params }: { params?: PresetStep['params'] }) {
   const { status } = useProviderStatus();
   const [sending, setSending] = useState(false);
   const threadEnd = useRef<HTMLDivElement>(null);
+
+  // A preset that opens the panel in a mode sets it once; afterwards the user's choice stands.
+  const presetMode = params?.mode;
+  useEffect(() => {
+    if (!presetMode) return;
+    useGenerationStore.getState().setDraft(project.id, { purpose: presetMode });
+    clearMode?.();
+  }, [presetMode, project.id, clearMode]);
 
   const ticked = useMemo(() => pickAssets(assets, selectedIds), [assets, selectedIds]);
   const basedOn = draft.basedOnAssetId
@@ -86,7 +131,7 @@ export function GenerationPanel({ params }: { params?: PresetStep['params'] }) {
 
   const store = useGenerationStore.getState();
 
-  const run = async (input: Parameters<typeof store.start>[0]) => {
+  const run = async (input: StartInput) => {
     setSending(true);
     try {
       const job = await store.start(input);
@@ -98,10 +143,10 @@ export function GenerationPanel({ params }: { params?: PresetStep['params'] }) {
   };
 
   const generate = () => {
-    if (!prepared.body) return;
+    if (!prepared.request) return;
     void run({
       projectId: project.id,
-      body: prepared.body,
+      request: prepared.request,
       draft,
       inputAssetIds: prepared.inputAssetIds,
     });
@@ -119,7 +164,7 @@ export function GenerationPanel({ params }: { params?: PresetStep['params'] }) {
       model: findModel(job.modelId),
       categories,
     });
-    if (!redo.body) {
+    if (!redo.request) {
       toast({
         title: GENERATION_TOAST_TEXT.failed,
         body: redo.problem ?? undefined,
@@ -129,7 +174,7 @@ export function GenerationPanel({ params }: { params?: PresetStep['params'] }) {
     }
     void run({
       projectId: project.id,
-      body: redo.body,
+      request: redo.request,
       draft: again,
       inputAssetIds: redo.inputAssetIds,
     });
@@ -137,7 +182,7 @@ export function GenerationPanel({ params }: { params?: PresetStep['params'] }) {
 
   const save = async (job: GenerationJob, onReferenceBoard: boolean) => {
     const asset = await store.save(job.id, {
-      categoryLabel: job.categoryId ? categoryLabel(job.categoryId) : null,
+      label: job.purpose === 'promo' || job.categoryId ? jobSubject(job, categoryLabel) : null,
       onReferenceBoard,
     });
     if (!asset) return;
@@ -155,13 +200,16 @@ export function GenerationPanel({ params }: { params?: PresetStep['params'] }) {
       panel="generation"
       padded={false}
       toolbar={
-        <p className="flex items-center gap-2 text-xs text-fg-muted">
-          <Sparkles size={14} className="text-accent" aria-hidden />
-          {GENERATION_MODE_TEXT[params?.mode ?? 'game']}
-        </p>
+        <SegmentedControl
+          label={promoText.purposeLabel}
+          size="sm"
+          options={PURPOSE_OPTIONS}
+          value={draft.purpose}
+          onChange={(purpose) => setDraft({ purpose })}
+        />
       }
     >
-      <div className="flex h-full min-h-0 flex-col">
+      <div className="flex h-full min-h-0 flex-col" data-purpose={draft.purpose}>
         <div className="min-h-0 flex-1 overflow-auto p-3">
           {jobs.length === 0 ? (
             <PanelEmpty
@@ -175,7 +223,7 @@ export function GenerationPanel({ params }: { params?: PresetStep['params'] }) {
                 <GenerationEntry
                   key={job.id}
                   job={job}
-                  categoryLabel={categoryLabel(job.categoryId)}
+                  subject={jobSubject(job, categoryLabel)}
                   actions={{
                     onSave: () => void save(job, false),
                     onUseAsReference: () => void save(job, true),

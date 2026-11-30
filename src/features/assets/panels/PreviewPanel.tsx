@@ -1,8 +1,11 @@
 'use client';
 
-import { Eye } from 'lucide-react';
+import { ArrowLeft, Eye, Megaphone } from 'lucide-react';
 import { useState } from 'react';
 import { ASSET_KIND_LABELS, PREVIEW_TEXT } from '@config/assets_config';
+import { AD_COMPOSER_TEXT } from '@config/promo_config';
+import { Button } from '@/components/ui/Button';
+import { AdComposer } from '@/features/promo/AdComposer';
 import { fileUrl } from '@/lib/files/fileClient';
 import type { Asset } from '@/lib/schemas/asset';
 import { useWorkspaceProject } from '@/features/workspace/WorkspaceProjectContext';
@@ -48,6 +51,9 @@ export function PreviewPanel() {
   const asset = useAssetStore((s) =>
     focusedId ? s.assets.find((a) => a.id === focusedId && a.projectId === project.id) : undefined,
   );
+  // The Ad Composer is open for this image (closes when another asset is picked).
+  const [composingId, setComposingId] = useState<string | null>(null);
+  const composing = !!asset && asset.kind === 'image' && !!asset.file && composingId === asset.id;
 
   if (!asset) {
     return (
@@ -65,13 +71,36 @@ export function PreviewPanel() {
     <PanelShell
       panel="preview"
       toolbar={
-        <p className="flex min-w-0 items-baseline gap-2">
-          <span className="truncate text-sm font-medium text-fg">{asset.name}</span>
-          <span className="text-xs text-fg-muted">{ASSET_KIND_LABELS[asset.kind].one}</span>
-        </p>
+        <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
+          <p className="flex min-w-0 items-baseline gap-2">
+            <span className="truncate text-sm font-medium text-fg">{asset.name}</span>
+            <span className="shrink-0 text-xs whitespace-nowrap text-fg-muted">
+              {composing ? AD_COMPOSER_TEXT.heading : ASSET_KIND_LABELS[asset.kind].one}
+            </span>
+          </p>
+          {asset.kind === 'image' && asset.file && (
+            <Button
+              size="sm"
+              variant={composing ? 'ghost' : 'secondary'}
+              icon={
+                composing ? (
+                  <ArrowLeft size={14} aria-hidden />
+                ) : (
+                  <Megaphone size={14} aria-hidden />
+                )
+              }
+              aria-pressed={composing}
+              onClick={() => setComposingId(composing ? null : asset.id)}
+            >
+              {composing ? AD_COMPOSER_TEXT.close : AD_COMPOSER_TEXT.open}
+            </Button>
+          )}
+        </div>
       }
     >
-      {asset.kind === 'text' ? (
+      {composing ? (
+        <AdComposer asset={asset} project={project} />
+      ) : asset.kind === 'text' ? (
         <article className="mx-auto max-w-prose text-sm leading-relaxed whitespace-pre-wrap text-fg">
           {asset.text}
         </article>
