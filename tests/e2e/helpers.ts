@@ -1,7 +1,47 @@
 import { expect, type Page } from '@playwright/test';
+import { ASSET_TOAST_TEXT, REFERENCE_BOARD_TEXT } from '../../config/assets_config';
 import { PLATFORM_FOCUSES } from '../../config/game_platform_config';
+import { BUILT_IN_PRESETS, WORKSPACE_TEXT } from '../../config/panel_config';
 import { CREATE_PROJECT_TEXT, PROJECTS_TEXT } from '../../config/projects_config';
 import { ROUTES } from '../../config/routes_config';
+
+const board = REFERENCE_BOARD_TEXT;
+
+// A valid 1×1 PNG.
+export const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64',
+);
+
+/** A Workspace panel's content, by panel type id. */
+export const panel = (page: Page, id: string) => page.locator(`[data-panel="${id}"]`);
+
+/** Switches the Workspace to a built-in layout preset. */
+export async function usePreset(page: Page, id: string) {
+  const name = BUILT_IN_PRESETS.find((p) => p.id === id)!.name;
+  await page
+    .getByRole('button', { name: new RegExp(`^${WORKSPACE_TEXT.layoutMenuCurrent}`) })
+    .click();
+  await page.getByRole('menuitemradio', { name: new RegExp(`^${name}`) }).click();
+}
+
+/** Adds a note on the Reference Board. */
+export async function addNote(page: Page, body: string, title = '') {
+  await panel(page, 'referenceBoard').getByRole('button', { name: board.addNote }).first().click();
+  const dialog = page.getByRole('dialog', { name: board.noteTitle });
+  await dialog.getByLabel(board.noteTextLabel).fill(body);
+  if (title) await dialog.getByLabel(board.noteNameLabel).fill(title);
+  await dialog.getByRole('button', { name: board.saveNote }).click();
+  await expect(dialog).toHaveCount(0);
+}
+
+/** Uploads a tiny PNG to the Reference Board. */
+export async function uploadPng(page: Page, name: string) {
+  await page
+    .getByLabel(board.uploadLabel)
+    .setInputFiles({ name, mimeType: 'image/png', buffer: PNG });
+  await expect(page.getByText(ASSET_TOAST_TEXT.uploaded(1)).first()).toBeVisible();
+}
 
 export const focusLabel = (id: 'mobile_first' | 'web_first') =>
   PLATFORM_FOCUSES.find((f) => f.id === id)!.label;

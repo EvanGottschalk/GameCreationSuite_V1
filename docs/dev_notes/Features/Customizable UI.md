@@ -1,6 +1,6 @@
 # Feature: Customizable UI
 
-**Status:** In progress. Phase 1 (shell, nav, themes, primitives) and Phase 2 (docking panels, layout presets) done 2026-11-29. Phase 3 (Projects, Project Settings, Workspace project switcher) done 2026-11-29. Phase 4 (App Settings: theme, accent strength, density, layout management) done 2026-11-29. Phase 5 filled in the Reference Board, Asset Library, Preview, Inspector, and Category Guide panels (2026-11-29).
+**Status:** In progress. Phase 1 (shell, nav, themes, primitives) and Phase 2 (docking panels, layout presets) done 2026-11-29. Phase 3 (Projects, Project Settings, Workspace project switcher) done 2026-11-29. Phase 4 (App Settings: theme, accent strength, density, layout management) done 2026-11-29. Phase 5 filled in the Reference Board, Asset Library, Preview, Inspector, and Category Guide panels (2026-11-29). Phase 6 filled in the Generation panel and Project Settings → Generation models (2026-11-30).
 **Source:** `App Initial Description.md` item 1
 
 ## Summary
@@ -14,7 +14,7 @@ An Adobe-style interface. A left nav column switches between app sections. The W
 - **Projects** ✅: grid or list view with name, description, cover (a monogram placeholder until assets exist in Phase 5), game type, tags, Platform Focus badge, asset count ("No assets yet" until Phase 5), and last-edited time. Search, sort (last edited, newest, name), and a "Show archived" filter. **Edit** opens the project in the Workspace. The ⋯ menu has Project settings, Duplicate, Archive/Restore, and Delete (confirmed).
 - **Create Project** ✅: name (required), description, game type (2D; 3D shown as Coming soon), Platform Focus (required, no default), and tags. Creating opens the project in the Workspace.
 - **Workspace header** ✅: project switcher (name menu, plus "All projects") and a Project Settings button. `/workspace` without `?project=` opens the last project. With no project, it shows "No project open"; with an unknown id, "Project not found".
-- **Project settings** ✅ (inside a project, `/projects/<id>/settings`): General (name, description, tags, game type shown read-only), Categories (edit each built-in category's AI description, add/edit/remove custom categories), Generation (default category; model choices arrive in Phase 6), Platforms (Platform Focus and what it sets up), Export (Coming soon, Phase 8). Changes collect in a draft; a bottom bar offers Discard and Save changes.
+- **Project settings** ✅ (inside a project, `/projects/<id>/settings`): General (name, description, tags, game type shown read-only), Categories (edit each built-in category's AI description, add/edit/remove custom categories), Generation (default category; model per output type, or the app default), Platforms (Platform Focus and what it sets up), Export (Coming soon, Phase 8). Changes collect in a draft; a bottom bar offers Discard and Save changes.
 - **App settings** (app-wide): Appearance, Workspace, AI Providers, Storage & Usage, About.
 
 ## Implementation Notes

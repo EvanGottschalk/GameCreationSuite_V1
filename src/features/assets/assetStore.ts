@@ -50,6 +50,8 @@ interface AssetState {
   removeProjectAssets: (projectId: string) => Promise<void>;
   /** Copies a project's assets into another project. Returns old id → new id. */
   copyProjectAssets: (fromProjectId: string, toProjectId: string) => Promise<Map<string, string>>;
+  /** Adds an asset whose file is already stored (a generated result). */
+  addGenerated: (input: NewAsset) => Promise<Asset>;
 }
 
 let repository: AssetRepository = assetRepository;
@@ -178,20 +180,27 @@ export const useAssetStore = create<AssetState>()((set, get) => ({
     const source = get().assets.filter((a) => a.projectId === fromProjectId);
     const created = await repository.createMany(copyInputs(source, toProjectId));
     const idMap = new Map(source.map((a, i) => [a.id, created[i].id]));
-    // Point copied lineage at the copies.
+    // Point copied lineage and pins at the copies.
+    const remap = (ids: string[]) => ids.map((id) => idMap.get(id) ?? id);
     const final = await Promise.all(
       created.map((a) =>
-        a.lineage
+        a.lineage || a.pinnedReferenceIds.length
           ? repository.update(a.id, {
-              lineage: {
-                ...a.lineage,
-                inputAssetIds: a.lineage.inputAssetIds.map((id) => idMap.get(id) ?? id),
-              },
+              lineage: a.lineage
+                ? { ...a.lineage, inputAssetIds: remap(a.lineage.inputAssetIds) }
+                : null,
+              pinnedReferenceIds: remap(a.pinnedReferenceIds),
             })
           : a,
       ),
     );
     set((s) => ({ assets: [...s.assets, ...final] }));
     return idMap;
+  },
+
+  addGenerated: async (input) => {
+    const asset = await repository.create(input);
+    set((s) => ({ assets: [...s.assets, asset] }));
+    return asset;
   },
 }));

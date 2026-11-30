@@ -193,6 +193,17 @@ export const INSPECTOR_TEXT = {
   created: 'Added',
   lineageHeading: 'Made from',
   lineageMissing: 'Deleted asset',
+  lineageModel: 'Model',
+  showPrompt: 'Show prompt',
+  hidePrompt: 'Hide prompt',
+  consistencyHeading: 'Consistency',
+  pinnedHelp:
+    'Pinned references are ticked automatically whenever you regenerate this asset, so it stays consistent.',
+  pinnedNone: 'Nothing pinned.',
+  pinTicked: (n: number) => (n === 1 ? 'Pin the ticked item' : `Pin the ${n} ticked items`),
+  unpin: (name: string) => `Unpin ${name}`,
+  regenerate: 'Regenerate',
+  regenerateHelp: 'Ticks its inputs and pinned references, and sets up the Generation panel.',
   seconds: (s: number) => `${s.toFixed(1)} s`,
   pixels: (w: number, h: number) => `${w} × ${h}`,
 };
@@ -213,13 +224,6 @@ export const CATEGORY_GUIDE_TEXT = {
   showMore: 'Show full description',
   showLess: 'Show less',
   edit: 'Edit categories',
-};
-
-export const GENERATION_PANEL_TEXT = {
-  referencesHeading: 'References for the next generation',
-  referencesHelp: 'Tick items on the Reference Board or in the Inspector to add them.',
-  nothingSelected: 'Nothing is ticked yet.',
-  later: 'The prompt, model choice, and Generate button arrive in the next update.',
 };
 
 export const ASSET_TOAST_TEXT = {

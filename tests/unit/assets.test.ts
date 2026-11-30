@@ -74,7 +74,13 @@ function image(key: string, overrides: Partial<NewAsset> = {}): NewAsset {
 }
 
 function asAsset(input: NewAsset, id: string, createdAt = '2026-01-01T00:00:00.000Z'): Asset {
-  return { ...input, id, createdAt, updatedAt: createdAt };
+  return {
+    ...input,
+    pinnedReferenceIds: input.pinnedReferenceIds ?? [],
+    id,
+    createdAt,
+    updatedAt: createdAt,
+  };
 }
 
 describe('asset names', () => {

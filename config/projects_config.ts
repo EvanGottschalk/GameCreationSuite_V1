@@ -164,8 +164,10 @@ export const PROJECT_SETTINGS_TEXT = {
     defaultCategoryLabel: 'Default category',
     defaultCategoryHelp: 'Selected first in the Generation panel.',
     modelsHeading: 'Models',
-    modelsBody:
-      'Per-project model choices arrive with the generation pipeline in Phase 6. Until then, the app defaults apply.',
+    modelsHelp:
+      'The model this project starts with for each output type. You can still switch models in the Generation panel.',
+    modelLabel: (outputType: string) => `${outputType} model`,
+    appDefault: (model: string) => `App default (${model})`,
   },
   platforms: {
     focusLabel: 'Platform focus',

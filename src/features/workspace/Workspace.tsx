@@ -15,6 +15,7 @@ import { WorkspaceEmpty } from '@/app/workspace/WorkspaceEmpty';
 import { CreateProjectDialog } from '@/features/projects/CreateProjectDialog';
 import { useProjectStore } from '@/features/projects/projectStore';
 import { useAssetStore } from '@/features/assets/assetStore';
+import { useGenerationPoller } from '@/features/generation/hooks';
 import { useLayoutStore } from './layoutStore';
 import { WorkspaceProjectContext } from './WorkspaceProjectContext';
 import { PANEL_COMPONENTS } from './panelRegistry';
@@ -84,6 +85,8 @@ export function Workspace() {
   const current = useWorkspaceProject();
   const [dialog, setDialog] = useState<PresetDialog>(null);
   const [creating, setCreating] = useState(false);
+  // Generations keep running (and are checked) whichever panels are open.
+  useGenerationPoller();
 
   useEffect(() => {
     void useLayoutStore.persist.rehydrate();

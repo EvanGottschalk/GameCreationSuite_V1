@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import {
   ASSET_LIBRARY_TEXT,
   ASSET_TOAST_TEXT,
@@ -6,43 +6,11 @@ import {
   INSPECTOR_TEXT,
   REFERENCE_BOARD_TEXT,
 } from '../../config/assets_config';
-import { BUILT_IN_PRESETS, WORKSPACE_TEXT } from '../../config/panel_config';
 import { DELETE_PROJECT_TEXT, PROJECTS_TEXT } from '../../config/projects_config';
 import { ROUTES } from '../../config/routes_config';
-import { createProject } from './helpers';
+import { addNote, createProject, panel, uploadPng, usePreset } from './helpers';
 
 const board = REFERENCE_BOARD_TEXT;
-// A valid 1×1 PNG.
-const PNG = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
-  'base64',
-);
-
-const panel = (page: Page, id: string) => page.locator(`[data-panel="${id}"]`);
-
-async function usePreset(page: Page, id: string) {
-  const name = BUILT_IN_PRESETS.find((p) => p.id === id)!.name;
-  await page
-    .getByRole('button', { name: new RegExp(`^${WORKSPACE_TEXT.layoutMenuCurrent}`) })
-    .click();
-  await page.getByRole('menuitemradio', { name: new RegExp(`^${name}`) }).click();
-}
-
-async function addNote(page: Page, body: string, title = '') {
-  await panel(page, 'referenceBoard').getByRole('button', { name: board.addNote }).first().click();
-  const dialog = page.getByRole('dialog', { name: board.noteTitle });
-  await dialog.getByLabel(board.noteTextLabel).fill(body);
-  if (title) await dialog.getByLabel(board.noteNameLabel).fill(title);
-  await dialog.getByRole('button', { name: board.saveNote }).click();
-  await expect(dialog).toHaveCount(0);
-}
-
-async function uploadPng(page: Page, name: string) {
-  await page
-    .getByLabel(board.uploadLabel)
-    .setInputFiles({ name, mimeType: 'image/png', buffer: PNG });
-  await expect(page.getByText(ASSET_TOAST_TEXT.uploaded(1)).first()).toBeVisible();
-}
 
 test('board items can be added, ticked, and feed the Generation panel', async ({ page }) => {
   await createProject(page, 'Board test');

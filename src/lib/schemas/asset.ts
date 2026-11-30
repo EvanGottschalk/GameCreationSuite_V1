@@ -13,11 +13,15 @@ export const fileRefSchema = z.object({
 });
 export type FileRef = z.infer<typeof fileRefSchema>;
 
-/** What produced a generated asset. Filled in by the generation pipeline (Phase 6). */
+/** What produced a generated asset. Filled in by the generation pipeline. */
 export const lineageSchema = z.object({
+  /** The references that were sent (notes, images, and described videos), in order. */
   inputAssetIds: z.array(z.string()),
+  /** Model id (config/providers_config.ts) and the fal.ai endpoint it ran on. */
   model: z.string().optional(),
+  endpoint: z.string().optional(),
   prompt: z.string().optional(),
+  /** The provider's request id. */
   jobId: z.string().optional(),
 });
 export type Lineage = z.infer<typeof lineageSchema>;
@@ -43,6 +47,8 @@ const assetFields = z.object({
   lineage: lineageSchema.nullable(),
   /** Shown on the Reference Board (uploads and notes start there; "Use as reference" adds others). */
   onReferenceBoard: z.boolean(),
+  /** Consistency aid: references ticked automatically whenever this asset is regenerated. */
+  pinnedReferenceIds: z.array(z.string()).default([]),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -60,9 +66,13 @@ export type Asset = z.infer<typeof assetSchema>;
 export const newAssetSchema = assetFields
   .omit({ id: true, createdAt: true, updatedAt: true })
   .refine(checkContent, contentMessage);
-export type NewAsset = z.infer<typeof newAssetSchema>;
+// The input type, so `pinnedReferenceIds` may be left out (it defaults to none).
+export type NewAsset = z.input<typeof newAssetSchema>;
 
-/** Fields the Inspector and board can change (`lineage`: remapped when a project is duplicated). */
+/**
+ * Fields the Inspector and board can change (`lineage` and `pinnedReferenceIds` are also remapped
+ * when a project is duplicated).
+ */
 export type AssetPatch = Partial<
   Pick<
     Asset,
@@ -75,6 +85,7 @@ export type AssetPatch = Partial<
     | 'text'
     | 'onReferenceBoard'
     | 'lineage'
+    | 'pinnedReferenceIds'
   >
 >;
 

@@ -6,7 +6,7 @@ import { CategoryGuidePanel } from '@/features/assets/panels/CategoryGuidePanel'
 import { InspectorPanel } from '@/features/assets/panels/InspectorPanel';
 import { PreviewPanel } from '@/features/assets/panels/PreviewPanel';
 import { ReferenceBoardPanel } from '@/features/assets/panels/ReferenceBoardPanel';
-import { GenerationPanel } from './panels/GenerationPanel';
+import { GenerationPanel } from '@/features/generation/GenerationPanel';
 import { PanelPlaceholder } from './panels/PanelPlaceholder';
 
 type PanelProps = IDockviewPanelProps<NonNullable<PresetStep['params']>>;

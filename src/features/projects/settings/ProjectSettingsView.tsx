@@ -10,6 +10,7 @@ import {
   PLATFORM_DEFAULT_LABELS,
   PLATFORM_FOCUS_DEFAULTS,
 } from '@config/game_platform_config';
+import { OUTPUT_TYPES } from '@config/generation_config';
 import {
   CREATE_PROJECT_TEXT,
   PROJECT_LIMITS,
@@ -24,7 +25,9 @@ import { ChoiceCards } from '@/components/ui/ChoiceCards';
 import { SelectField, TextAreaField, TextField } from '@/components/ui/Field';
 import { TagInput } from '@/components/ui/TagInput';
 import { Tabs } from '@/components/ui/Tabs';
+import { modelsFor, resolveModel } from '@/lib/models';
 import type { Project } from '@/lib/schemas/project';
+import { useAppSettingsStore } from '@/stores/appSettingsStore';
 import { toast } from '@/stores/toastStore';
 import { resolveCategories } from '../categories';
 import { platformFocusOptions } from '../CreateProjectDialog';
@@ -68,6 +71,12 @@ function SettingsForm({ project }: { project: Project }) {
   );
   const [saving, setSaving] = useState(false);
   const [nameError, setNameError] = useState<string>();
+  const appModels = useAppSettingsStore((s) => s.defaultModels);
+
+  useEffect(() => {
+    // The "App default" option names the model chosen in Settings.
+    if (!useAppSettingsStore.getState().hydrated) void useAppSettingsStore.persist.rehydrate();
+  }, []);
 
   const dirty = JSON.stringify(draft) !== JSON.stringify(toDraft(project));
   const categoryErrors = customCategoryErrors(draft.settings);
@@ -164,11 +173,35 @@ function SettingsForm({ project }: { project: Project }) {
               })
             }
           />
-          <div className="flex flex-col gap-2">
-            <h3 className="font-display text-sm font-semibold text-fg">
-              {text.generation.modelsHeading}
-            </h3>
-            <Note>{text.generation.modelsBody}</Note>
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-1">
+              <h3 className="font-display text-sm font-semibold text-fg">
+                {text.generation.modelsHeading}
+              </h3>
+              <p className="text-sm text-fg-muted">{text.generation.modelsHelp}</p>
+            </div>
+            {OUTPUT_TYPES.filter((t) => t.available).map((type) => {
+              const appDefault = resolveModel(type.id, appModels);
+              const overrides = draft.settings.modelOverrides;
+              return (
+                <SelectField
+                  key={type.id}
+                  label={text.generation.modelLabel(type.label)}
+                  value={overrides[type.id] ?? ''}
+                  className="sm:max-w-md"
+                  options={[
+                    { value: '', label: text.generation.appDefault(appDefault?.label ?? '') },
+                    ...modelsFor(type.id).map((m) => ({ value: m.id, label: m.label })),
+                  ]}
+                  onChange={(e) => {
+                    const next = { ...overrides };
+                    if (e.target.value) next[type.id] = e.target.value;
+                    else delete next[type.id];
+                    setDraft({ ...draft, settings: { ...draft.settings, modelOverrides: next } });
+                  }}
+                />
+              );
+            })}
           </div>
         </Section>
       );

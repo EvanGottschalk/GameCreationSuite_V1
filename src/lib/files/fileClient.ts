@@ -43,21 +43,29 @@ export interface MediaInfo {
  * Reads an image's size or a video's size and length in the browser. Resolves to `{}` if the file
  * can't be decoded within MEDIA_PROBE_TIMEOUT_MS (the upload still goes ahead).
  */
-export function probeMedia(file: File): Promise<MediaInfo> {
+export async function probeMedia(file: File): Promise<MediaInfo> {
   const url = URL.createObjectURL(file);
+  try {
+    return await probeMediaUrl(url, file.type);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+/** Like probeMedia, for a file the browser can load from `url` (e.g. a stored file). */
+export function probeMediaUrl(url: string, mimeType: string): Promise<MediaInfo> {
   return new Promise<MediaInfo>((resolve) => {
     const done = (info: MediaInfo) => {
       clearTimeout(timer);
-      URL.revokeObjectURL(url);
       resolve(info);
     };
     const timer = setTimeout(() => done({}), MEDIA_PROBE_TIMEOUT_MS);
-    if (file.type.startsWith('image/')) {
+    if (mimeType.startsWith('image/')) {
       const img = new Image();
       img.onload = () => done({ width: img.naturalWidth, height: img.naturalHeight });
       img.onerror = () => done({});
       img.src = url;
-    } else if (file.type.startsWith('video/')) {
+    } else if (mimeType.startsWith('video/')) {
       const video = document.createElement('video');
       video.preload = 'metadata';
       video.muted = true;

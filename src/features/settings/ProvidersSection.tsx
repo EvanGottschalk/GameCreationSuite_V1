@@ -1,46 +1,21 @@
 'use client';
 
 import { RefreshCw } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
 import { APP_SETTINGS_TEXT } from '@config/app_settings_config';
 import { COMING_SOON_LABEL } from '@config/game_platform_config';
 import { OUTPUT_TYPES } from '@config/generation_config';
-import { PROVIDER_STATUS_ROUTE, PROVIDERS, type Provider } from '@config/providers_config';
+import { PROVIDERS, type Provider } from '@config/providers_config';
 import { Button } from '@/components/ui/Button';
 import { SelectField } from '@/components/ui/Field';
-import { modelsFor, resolveModel } from '@/lib/models';
-import type { ProviderStatusResponse } from '@/lib/server/providerStatus';
+import { maxReferenceImages, modelsFor, resolveModel } from '@/lib/models';
 import { useAppSettingsStore } from '@/stores/appSettingsStore';
 import { toast } from '@/stores/toastStore';
 import { Pill, SettingGroup } from './SettingRow';
+import { useProviderStatus, type ProviderStatusState } from './useProviderStatus';
 
 const text = APP_SETTINGS_TEXT.providers;
 
-type StatusState =
-  { kind: 'checking' } | { kind: 'error' } | { kind: 'ready'; data: ProviderStatusResponse };
-
-function useProviderStatus() {
-  const [status, setStatus] = useState<StatusState>({ kind: 'checking' });
-
-  const check = useCallback(async () => {
-    setStatus({ kind: 'checking' });
-    try {
-      const res = await fetch(PROVIDER_STATUS_ROUTE);
-      if (!res.ok) throw new Error(res.statusText);
-      setStatus({ kind: 'ready', data: (await res.json()) as ProviderStatusResponse });
-    } catch {
-      setStatus({ kind: 'error' });
-    }
-  }, []);
-
-  useEffect(() => {
-    // Fetch-on-mount: the state updates happen after the request resolves.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void check();
-  }, [check]);
-
-  return { status, check };
-}
+type StatusState = ProviderStatusState;
 
 function ProviderCard({ provider, status }: { provider: Provider; status: StatusState }) {
   let pill;
@@ -151,7 +126,7 @@ export function ProvidersSection() {
                 label={label}
                 help={[
                   selected?.description,
-                  selected?.acceptsReferenceImages && text.referencesSupported,
+                  selected && maxReferenceImages(selected) > 0 && text.referencesSupported,
                 ]
                   .filter(Boolean)
                   .join(' ')}

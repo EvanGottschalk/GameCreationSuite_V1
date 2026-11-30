@@ -1,7 +1,7 @@
 # App UI Architecture
 
-**Last updated:** 2026-11-29
-**Status:** **Shell implemented (Phase 1):** NavRail, the three section routes, the theme switcher, and the base primitives. **Workspace panels and layout presets implemented (Phase 2)** with placeholder panel content. **Projects, Create Project, Project Settings, and the Workspace project switcher implemented (Phase 3).** **App Settings implemented (Phase 4).** **Reference Board, Asset Library, Preview, Inspector, Category Guide, and the Generation panel's reference summary implemented (Phase 5).** Generation (prompt/model/Generate) and Device Preview content are *planned*. This maps how every section, menu, and panel connects, based on `Plans/1 - Initial Development Plan.md`. Update it as the UI is built.
+**Last updated:** 2026-11-30
+**Status:** **Shell implemented (Phase 1):** NavRail, the three section routes, the theme switcher, and the base primitives. **Workspace panels and layout presets implemented (Phase 2)** with placeholder panel content. **Projects, Create Project, Project Settings, and the Workspace project switcher implemented (Phase 3).** **App Settings implemented (Phase 4).** **Reference Board, Asset Library, Preview, Inspector, Category Guide, and the Generation panel's reference summary implemented (Phase 5).** **Generation panel (game assets) implemented (Phase 6).** Promotional mode (Phase 6b) and Device Preview content are *planned*. This maps how every section, menu, and panel connects, based on `Plans/1 - Initial Development Plan.md`. Update it as the UI is built.
 
 ---
 
@@ -33,7 +33,7 @@
 ### Placeholder behavior (until later phases)
 - **Workspace** panels show placeholders: their icon, what they will do, and the phase that builds them.
 - **Project cards** ✅ show the cover image chosen in the Inspector (else a monogram) and the asset count ("No assets yet" when empty).
-- **Generation panel** shows only the ticked references until Phase 6; **Device Preview** is a placeholder until Phase 7.
+- **Generation panel** works for game assets (Phase 6); its Promotional mode arrives in Phase 6b. **Device Preview** is a placeholder until Phase 7.
 - **Settings → AI providers** only reports whether each key is set on the server. The key is first checked with the provider when generation arrives (Phase 6). Anthropic is listed as Coming soon (Phase 6b).
 
 ## 2. Navigation Map
@@ -74,7 +74,7 @@ NavRail
  │                          ├─ General (name, description, tags; game type read-only)
  │                          ├─ Categories (edit built-in AI descriptions / "Use default description";
  │                          │              add, edit, remove custom categories)
- │                          ├─ Generation (default category; model overrides in Phase 6)
+ │                          ├─ Generation (default category; model per output type ✅)
  │                          ├─ Platforms (Platform Focus + "What this sets up"; app name, bundle IDs, icon,
  │                          │            splash, UI profiles in Phase 8)
  │                          ├─ Export (Coming soon: Web/PWA · iOS · Android, store-readiness checklist, .zip)
@@ -99,7 +99,7 @@ NavRail
 
 ## 3. Workspace Panels
 
-Panels are registered in `panelRegistry`, and their metadata is in `config/panel_config.ts`. Any panel can be resized, docked as a tab, split, floated, or closed. The Window menu reopens closed panels; a reopened panel docks on the right edge. ✅ All seven panel types exist (Phase 2). ✅ Phase 5 built Reference Board, Asset Library, Preview, Inspector, and Category Guide, and the Generation panel's reference summary. Panels get the open project from `WorkspaceProjectContext`.
+Panels are registered in `panelRegistry`, and their metadata is in `config/panel_config.ts`. Any panel can be resized, docked as a tab, split, floated, or closed. The Window menu reopens closed panels; a reopened panel docks on the right edge. ✅ All seven panel types exist (Phase 2). ✅ Phase 5 built Reference Board, Asset Library, Preview, Inspector, and Category Guide, and the Generation panel's reference summary. ✅ Phase 6 built the Generation panel: a thread of results (newest at the bottom) above a form. Each thread entry shows the request (instructions, plus pills for category, output, model, and reference count) and then a pending tile ("Waiting in the queue…" / "Generating…"), an error with Try again / Remove, or the result with **Save to library**, **Use as reference**, **Regenerate**, and **Discard** (Remove once saved). The form has the ticked references strip with Clear, Category / Output (Coming soon types disabled) / Model / Shape (images) or Length (video), Seamless loop (video), Instructions (Ctrl/⌘+Enter generates), hints or the reason Generate is unavailable (with a link to Settings → AI providers when fal isn't connected), **Generate** (the `signal` button), and Show prompt. A "New version of …" bar appears when regenerating. Panels get the open project from `WorkspaceProjectContext`.
 
 **Built in Phase 5:**
 - **Reference Board:** toolbar (Add note · Upload · All/Notes/Images/Videos); drag files onto the board to upload; cards with a checkbox (tick = use in the next generation, violet), thumbnail, name, category, and a ⋯ menu (Edit details · Remove from board · Delete…); footer "1 note, 2 images selected" · Select all (visible) · Clear. Clicking a card opens it in Preview and Inspector.
@@ -116,7 +116,7 @@ Panels are registered in `panelRegistry`, and their metadata is in `config/panel
 | **Generation** | Chat thread, **purpose toggle** (Game Asset \| Promotional), then either the **category dropdown** (Character / Item / Object / Setting + custom) in Game Asset mode, or in Promotional mode the **promo type** (Image Ad, Commercial / Trailer, Social Post, Store Listing Art, Key Art / Poster, Ad Copy; Multi-scene trailer "Coming Soon") plus **format** (1:1, 4:5, 9:16, 16:9, store sizes), **output type** (Image, Video loop; Sprite sheet, Rig animation shown disabled as "Coming Soon"), **model picker** (fal.ai models filtered by output type), selection summary, **Generate** button, job progress, result actions | `selectionStore`, categories, `generationStore` | jobs, new assets |
 | **Asset Library** | All project assets, filterable by purpose (Game / Promotional), category or promo type, tag, kind, and source | assets | selected asset (for Preview/Inspector) |
 | **Preview** | Large view of the selected or newly generated asset. For promo images it opens the **Ad Composer**, which puts headline, tagline, and CTA text over the image using layout templates and exports PNG/JPG | selected asset, Ad Copy assets | new composed promo assets |
-| **Inspector** | Metadata, tags, category, lineage, pinned references of the selected asset | selected asset | asset metadata |
+| **Inspector** | Metadata, tags, category, details, **Consistency** (pinned references; "Pin the ticked items"; Regenerate), and **Made from** (inputs, model, Show prompt) of the selected asset | selected asset | asset metadata, `selectionStore` and the Generation draft (Regenerate) |
 | **Category Guide** | Lists categories and their AI-facing descriptions; edit project overrides | categories | project categories |
 | **Device Preview** | Runs the game in an **on-screen smartphone** (device picker, rotate, zoom-to-fit, reload) and an **on-screen desktop window** (resolution presets, resizable), side by side or tabbed. The default order follows Platform Focus | project game build, `uiProfiles` | — (screenshots → store-readiness checklist) |
 
@@ -129,9 +129,11 @@ Reference Board ──(checkbox selections)──► selectionStore ──► Ge
 Generation panel ──(Generate)──► /api/generate ──► job ──► new Asset
 New Asset ──► Asset Library (appears) ──(click)──► Preview + Inspector
 Generation result actions:
-   "Use as reference" ──► added to Reference Board and auto-selected
-   "Save to library"  ──► Asset Library
-Asset Library / Inspector "Pin as canonical reference" ──► auto-selected on future generations of that asset
+   "Use as reference" ──► saved, added to Reference Board, and ticked
+   "Save to library"  ──► Asset Library (opened in Preview + Inspector)
+   "Regenerate"       ──► same request again, as a new entry
+Inspector "Pin the ticked items" ──► ticked automatically when that asset is regenerated
+Inspector "Regenerate" ──► ticks inputs + pins, sets category/output/model ──► Generation panel
 Category Guide (edit description) ──► used by Generation panel's prompt context
 New/changed Asset ──► game asset manifest rebuilt ──► Device Preview (phone + desktop) reloads
 Project Settings → Platforms (UI profile edits) ──► Device Preview
@@ -172,6 +174,7 @@ Panels never call each other directly. All connections go through the shared sto
 
 ## 7. Change Log
 
+- 2026-11-30: Phase 6 built: the Generation panel (thread, composer, prompt preview, result actions), the Inspector's Consistency and expanded Made from sections, and Project Settings → Generation model choices.
 - 2026-11-29: Phase 5 built: Reference Board, Asset Library, Preview, Inspector, Category Guide, the Generation panel's reference summary, Add note and Delete asset dialogs, project covers and asset counts on cards, and `?tab=` links into Project Settings.
 - 2026-11-29: Phase 4 built: App Settings with Appearance (theme, accent strength, density, preview), Workspace (default layout, rename/delete saved layouts), AI providers (key status, default models), Storage (usage, resets), and About. "Manage layouts…" added to the Layout menu. Tabs scroll sideways on narrow screens.
 - 2026-11-29: Phase 3 built: Projects grid/list with toolbar and card menus, Create Project modal, Project Settings (tabs + save bar), Workspace project switcher, Project Settings button, and empty/not-found states.

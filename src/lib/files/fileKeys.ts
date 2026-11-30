@@ -14,6 +14,16 @@ export function isSafeId(id: string): boolean {
   return SAFE_ID.test(id);
 }
 
+/** Ids that may name a file (UUIDs; provider job ids are UUIDs too). */
+export function isFileId(id: string): boolean {
+  return /^[0-9a-f-]{36}$/.test(id);
+}
+
+/** The keys a file with this id could have, one per allowed extension of `kind`. */
+export function possibleKeys(projectId: string, id: string, kind: UploadKind): string[] {
+  return Object.values(UPLOAD_RULES[kind].types).map((ext) => `${projectId}/${id}.${ext}`);
+}
+
 /** Which upload kind a MIME type belongs to, if it's allowed. */
 export function uploadKindFor(mimeType: string): UploadKind | null {
   for (const kind of Object.keys(UPLOAD_RULES) as UploadKind[]) {

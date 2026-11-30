@@ -1,5 +1,6 @@
 import { useProjectStore } from '@/features/projects/projectStore';
 import type { Project } from '@/lib/schemas/project';
+import { loadGenerations, useGenerationStore } from '@/features/generation/generationStore';
 import { useAssetStore } from './assetStore';
 
 // Project actions that also touch assets. The Projects UI calls these instead of the project
@@ -16,9 +17,13 @@ export async function duplicateProjectWithAssets(id: string, name: string): Prom
     .update(copy.id, { coverAssetId: idMap.get(copy.coverAssetId) ?? null });
 }
 
-/** Deletes a project, its assets, and any files no other project still uses. */
+/**
+ * Deletes a project, its assets, its generation thread (and unsaved results), and any files no
+ * other project still uses.
+ */
 export async function deleteProjectWithAssets(id: string): Promise<void> {
-  await useAssetStore.getState().load();
+  await Promise.all([useAssetStore.getState().load(), loadGenerations()]);
   await useProjectStore.getState().remove(id);
   await useAssetStore.getState().removeProjectAssets(id);
+  await useGenerationStore.getState().removeProject(id);
 }
