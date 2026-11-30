@@ -1,3 +1,4 @@
+import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BUILT_IN_CATEGORIES } from '@config/asset_categories_config';
 import {
@@ -20,8 +21,19 @@ import { createLocalAssetRepository } from '@/lib/repositories/localAssetReposit
 import type { Asset } from '@/lib/schemas/asset';
 import type { GenerateRequest } from '@/lib/schemas/generation';
 import { defaultProjectSettings, type Project } from '@/lib/schemas/project';
+import { getGenerationProvider } from '@/lib/server/generation';
+import { createCloudflareProvider } from '@/lib/server/generation/cloudflareProvider';
+import {
+  cloudflareBody,
+  cloudflareErrorMessage,
+  parseCloudflareResult,
+  sniffImageType,
+} from '@/lib/server/generation/cloudflareRequest';
 import { falErrorMessage, falInput, falOutput } from '@/lib/server/generation/falRequest';
+import { imageSize } from '@/lib/server/generation/images';
+import { providerKeyStatus } from '@/lib/server/providerStatus';
 import type {
+  GeneratedFile,
   GenerationProvider,
   GenerationRequest,
   ProviderJobState,
@@ -73,7 +85,7 @@ function memoryFiles(initial: Record<string, Uint8Array> = {}): StorageService &
   };
 }
 
-function fakeProvider(state: ProviderJobState = { state: 'running' }) {
+function fakeProvider(state: ProviderJobState = { state: 'running' }, file?: GeneratedFile) {
   const submitted: GenerationRequest[] = [];
   const provider: GenerationProvider & {
     submitted: GenerationRequest[];
@@ -85,7 +97,7 @@ function fakeProvider(state: ProviderJobState = { state: 'running' }) {
     checks: 0,
     async submit(request) {
       submitted.push(request);
-      return JOB;
+      return { jobId: JOB, file };
     },
     async check() {
       provider.checks += 1;
@@ -94,6 +106,13 @@ function fakeProvider(state: ProviderJobState = { state: 'running' }) {
   };
   return provider;
 }
+
+/** Handler deps where every provider is `provider` (null: no keys set). */
+const deps = (
+  provider: GenerationProvider | null,
+  storage: StorageService,
+  fetchFile?: typeof fetch,
+) => ({ providerFor: () => provider, storage, fetchFile });
 
 const project: Project = {
   id: 'p1',
@@ -255,19 +274,193 @@ describe('fal.ai input', () => {
   it('passes on fal’s own reason, and explains errors without one', () => {
     const locked = { status: 403, body: { detail: 'User is locked. Reason: Exhausted balance.' } };
     expect(falErrorMessage(locked).message).toBe(
-      GENERATION_ERRORS.providerSaid(locked.body.detail),
+      GENERATION_ERRORS.providerSaid('fal.ai', locked.body.detail),
     );
-    expect(falErrorMessage({ status: 401, body: {} }).message).toBe(GENERATION_ERRORS.rejectedKey);
+    expect(falErrorMessage({ status: 401, body: {} }).message).toBe(
+      GENERATION_ERRORS.rejectedKey('fal.ai', ['FAL_KEY']),
+    );
     expect(
       falErrorMessage({ status: 422, body: { detail: [{ msg: 'bad size' }, { msg: 'bad url' }] } })
         .message,
-    ).toBe(GENERATION_ERRORS.providerSaid('bad size; bad url'));
+    ).toBe(GENERATION_ERRORS.providerSaid('fal.ai', 'bad size; bad url'));
     expect(falErrorMessage({ status: 500, body: {} }).message).toBe(
-      GENERATION_ERRORS.providerFailed(500),
+      GENERATION_ERRORS.providerFailed('fal.ai', 500),
     );
     expect(falErrorMessage(new TypeError('fetch failed')).message).toBe(
-      GENERATION_ERRORS.unreachable,
+      GENERATION_ERRORS.unreachable('fal.ai'),
     );
+  });
+});
+
+// ─── Cloudflare Workers AI ─────────────────────────────────────────────────────
+describe('Cloudflare Workers AI', () => {
+  const CF = 'Cloudflare Workers AI';
+  const KLEIN = '@cf/black-forest-labs/flux-2-klein-4b';
+  const SCHNELL = '@cf/black-forest-labs/flux-1-schnell';
+  const PNG_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const JPEG_BYTES = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2]);
+  const json = (body: unknown) => new TextEncoder().encode(JSON.stringify(body));
+  const ref = (n: number) => ({ data: new Uint8Array([n]), mimeType: 'image/png' });
+
+  it('sends FLUX.2 as multipart form data with numbered reference images and a size', async () => {
+    const klein = model(KLEIN);
+    const body = cloudflareBody(
+      { model: klein, endpoint: klein.endpoints[0], prompt: 'p', aspectRatio: '16:9' },
+      [ref(1), ref(2), ref(3), ref(4), ref(5)],
+    );
+    expect(body.kind).toBe('multipart');
+    const form = (body as { form: FormData }).form;
+    expect(form.get('prompt')).toBe('p');
+    expect(form.get('width')).toBe('1344');
+    expect(form.get('height')).toBe('768');
+    // Only the first 4 images go (the model's limit), in order.
+    expect(form.has('input_image_3')).toBe(true);
+    expect(form.has('input_image_4')).toBe(false);
+    const second = form.get('input_image_1') as Blob;
+    expect(new Uint8Array(await second.arrayBuffer())).toEqual(new Uint8Array([2]));
+    // "Model default" sends no size, and text-only requests are still multipart.
+    const plain = cloudflareBody(
+      { model: klein, endpoint: klein.endpoints[0], prompt: 'p', aspectRatio: 'auto' },
+      [],
+    ) as { form: FormData };
+    expect(plain.form.has('width')).toBe(false);
+  });
+
+  it('sends FLUX.1 [schnell] as JSON with its fixed steps', () => {
+    const schnell = model(SCHNELL);
+    expect(
+      cloudflareBody(
+        { model: schnell, endpoint: schnell.endpoints[0], prompt: 'p', aspectRatio: '1:1' },
+        [],
+      ),
+    ).toEqual({ kind: 'json', json: { steps: 4, prompt: 'p' } });
+  });
+
+  it('reads base64 images from JSON answers and raw image answers', () => {
+    const b64 = Buffer.from(JPEG_BYTES).toString('base64');
+    expect(
+      parseCloudflareResult('application/json', json({ success: true, result: { image: b64 } })),
+    ).toEqual({ data: JPEG_BYTES, mimeType: 'image/jpeg' });
+    expect(parseCloudflareResult('image/png', PNG_BYTES)).toEqual({
+      data: PNG_BYTES,
+      mimeType: 'image/png',
+    });
+    expect(sniffImageType(new Uint8Array([1, 2, 3]))).toBeNull();
+    expect(parseCloudflareResult('application/json', json({ result: {} }))).toEqual({
+      error: GENERATION_ERRORS.noOutput,
+    });
+    expect(
+      parseCloudflareResult(
+        'application/json',
+        json({ success: false, errors: [{ message: 'Capacity temporarily exceeded' }] }),
+      ),
+    ).toEqual({ error: GENERATION_ERRORS.providerSaid(CF, 'Capacity temporarily exceeded') });
+  });
+
+  it('passes on Cloudflare’s own reason, and explains errors without one', () => {
+    const used = 'you have used up your daily free allocation of 10,000 neurons';
+    expect(cloudflareErrorMessage(429, json({ errors: [{ message: used }] }))).toBe(
+      GENERATION_ERRORS.providerSaid(CF, used),
+    );
+    expect(cloudflareErrorMessage(401, new Uint8Array())).toBe(
+      GENERATION_ERRORS.rejectedKey(CF, ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN']),
+    );
+    expect(cloudflareErrorMessage(500, json({}))).toBe(GENERATION_ERRORS.providerFailed(CF, 500));
+  });
+
+  it('calls the run endpoint with the token and returns the image', async () => {
+    const calls: { url: string; init: RequestInit }[] = [];
+    const b64 = Buffer.from(PNG_BYTES).toString('base64');
+    const fetchImpl = vi.fn(async (url: string, init: RequestInit) => {
+      calls.push({ url, init });
+      return Response.json({ success: true, result: { image: b64 } });
+    }) as unknown as typeof fetch;
+    const schnell = model(SCHNELL);
+    const provider = createCloudflareProvider('acct', 'secret', fetchImpl);
+    const result = await provider.submit({
+      model: schnell,
+      endpoint: schnell.endpoints[0],
+      prompt: 'a key',
+      images: [],
+      aspectRatio: 'auto',
+      loop: false,
+    });
+    expect(calls[0].url).toBe(
+      'https://api.cloudflare.com/client/v4/accounts/acct/ai/run/@cf/black-forest-labs/flux-1-schnell',
+    );
+    expect((calls[0].init.headers as Record<string, string>).Authorization).toBe('Bearer secret');
+    expect(JSON.parse(calls[0].init.body as string)).toEqual({ steps: 4, prompt: 'a key' });
+    expect(result.jobId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(result.file).toMatchObject({ data: PNG_BYTES, mimeType: 'image/png' });
+  });
+
+  it('shrinks reference images to 512 px before sending them', async () => {
+    const big = await sharp({
+      create: { width: 1200, height: 800, channels: 3, background: { r: 200, g: 40, b: 90 } },
+    })
+      .jpeg()
+      .toBuffer();
+    let sent: FormData | undefined;
+    const b64 = Buffer.from(PNG_BYTES).toString('base64');
+    const fetchImpl = vi.fn(async (_url: string, init: RequestInit) => {
+      sent = init.body as FormData;
+      return Response.json({ success: true, result: { image: b64 } });
+    }) as unknown as typeof fetch;
+    const klein = model(KLEIN);
+    await createCloudflareProvider('acct', 'secret', fetchImpl).submit({
+      model: klein,
+      endpoint: klein.endpoints[0],
+      prompt: 'p',
+      images: [new Blob([new Uint8Array(big)], { type: 'image/jpeg' })],
+      aspectRatio: 'auto',
+      loop: false,
+    });
+    const image = sent!.get('input_image_0') as Blob;
+    expect(image.type).toBe('image/png');
+    expect(await imageSize(new Uint8Array(await image.arrayBuffer()))).toEqual({
+      width: 512,
+      height: 341,
+    });
+  });
+
+  it('turns Cloudflare errors into safe messages', async () => {
+    const fetchImpl = vi.fn(async () =>
+      Response.json(
+        { success: false, errors: [{ message: 'daily allocation used' }] },
+        { status: 429 },
+      ),
+    ) as unknown as typeof fetch;
+    const schnell = model(SCHNELL);
+    const provider = createCloudflareProvider('acct', 'secret', fetchImpl);
+    await expect(
+      provider.submit({
+        model: schnell,
+        endpoint: schnell.endpoints[0],
+        prompt: 'p',
+        images: [],
+        aspectRatio: 'auto',
+        loop: false,
+      }),
+    ).rejects.toThrow(GENERATION_ERRORS.providerSaid(CF, 'daily allocation used'));
+  });
+
+  it('needs both the account ID and the token', () => {
+    expect(getGenerationProvider('cloudflare', { CLOUDFLARE_ACCOUNT_ID: 'a' })).toBeNull();
+    expect(
+      getGenerationProvider('cloudflare', {
+        CLOUDFLARE_ACCOUNT_ID: 'a',
+        CLOUDFLARE_API_TOKEN: ' ',
+      }),
+    ).toBeNull();
+    expect(
+      getGenerationProvider('cloudflare', {
+        CLOUDFLARE_ACCOUNT_ID: 'a',
+        CLOUDFLARE_API_TOKEN: 't',
+      }),
+    ).not.toBeNull();
+    expect(providerKeyStatus({ FAL_KEY: 'k', CLOUDFLARE_ACCOUNT_ID: 'a' })).toEqual({
+      providers: { fal: { keyConfigured: true }, cloudflare: { keyConfigured: false } },
+    });
   });
 });
 
@@ -434,7 +627,7 @@ describe('POST /api/generate', () => {
       description: '',
       fileKey: imageKey(n),
     }));
-    const res = await handleGenerate(request({ notes, images }), { provider, storage: files() });
+    const res = await handleGenerate(request({ notes, images }), deps(provider, files()));
     expect(res.status).toBe(202);
     expect(res.body).toMatchObject({
       jobId: JOB,
@@ -477,14 +670,55 @@ describe('POST /api/generate', () => {
       ],
     ];
     for (const [body, error] of cases) {
-      const res = await handleGenerate(body, { provider, storage });
+      const res = await handleGenerate(body, deps(provider, storage));
       expect(res.status, error).toBe(400);
       expect(res.body).toEqual({ error });
     }
     expect(provider.submitted).toHaveLength(0);
-    expect(await handleGenerate(request(), { provider: null, storage })).toEqual({
+    expect(await handleGenerate(request(), deps(null, storage))).toEqual({
       status: 503,
-      body: { error: GENERATION_ERRORS.noKey },
+      body: { error: GENERATION_ERRORS.noKey('fal.ai', ['FAL_KEY']) },
+    });
+  });
+
+  it('asks the model’s own provider, and stores a result that came back at once', async () => {
+    const fal = fakeProvider();
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
+    const cloudflare = fakeProvider(undefined, { data: png, mimeType: 'image/png', width: 4 });
+    const storage = files();
+    const providerFor = (id: string) => (id === 'cloudflare' ? cloudflare : fal);
+    const klein = '@cf/black-forest-labs/flux-2-klein-4b';
+    const res = await handleGenerate(request({ modelId: klein }), { providerFor, storage });
+    expect(res.status).toBe(202);
+    expect(cloudflare.submitted).toHaveLength(1);
+    expect(fal.submitted).toHaveLength(0);
+    expect(storage.files.get(`p1/${JOB}.png`)).toEqual(png);
+    // The first check finds the stored file without asking Cloudflare, even with no key set.
+    const status = await handleJobStatus(
+      {
+        jobId: JOB,
+        modelId: '@cf/black-forest-labs/flux-2-klein-4b',
+        endpointId: '@cf/black-forest-labs/flux-2-klein-4b',
+        projectId: 'p1',
+        outputType: 'image',
+      },
+      deps(null, storage),
+    );
+    expect(status.body).toMatchObject({ status: 'succeeded', file: { key: `p1/${JOB}.png` } });
+    expect(cloudflare.checks).toBe(0);
+    // A Cloudflare model without Cloudflare keys names the right variables.
+    expect(
+      (
+        await handleGenerate(
+          request({ modelId: '@cf/black-forest-labs/flux-1-schnell' }),
+          deps(null, storage),
+        )
+      ).body,
+    ).toEqual({
+      error: GENERATION_ERRORS.noKey('Cloudflare Workers AI', [
+        'CLOUDFLARE_ACCOUNT_ID',
+        'CLOUDFLARE_API_TOKEN',
+      ]),
     });
   });
 });
@@ -506,26 +740,26 @@ describe('GET /api/generate/<jobId>', () => {
   it('reports progress, then stores the result once', async () => {
     const provider = fakeProvider({ state: 'queued', position: 2 });
     const storage = memoryFiles();
-    expect((await handleJobStatus(query, { provider, storage })).body).toEqual({
+    expect((await handleJobStatus(query, deps(provider, storage))).body).toEqual({
       status: 'queued',
       position: 2,
     });
     provider.state = { state: 'running' };
-    expect((await handleJobStatus(query, { provider, storage })).body).toEqual({
+    expect((await handleJobStatus(query, deps(provider, storage))).body).toEqual({
       status: 'running',
     });
     provider.state = {
       state: 'succeeded',
       output: { url: 'https://v3.fal.media/x.png', width: 8, height: 8 },
     };
-    const done = await handleJobStatus(query, { provider, storage, fetchFile: png() });
+    const done = await handleJobStatus(query, deps(provider, storage, png()));
     expect(done.body).toMatchObject({
       status: 'succeeded',
       file: { key: `p1/${JOB}.png`, width: 8 },
     });
     const checks = provider.checks;
     // Checking again finds the stored copy without asking the provider.
-    expect((await handleJobStatus(query, { provider, storage })).body).toMatchObject({
+    expect((await handleJobStatus(query, deps(provider, storage))).body).toMatchObject({
       status: 'succeeded',
     });
     expect(provider.checks).toBe(checks);
@@ -534,7 +768,7 @@ describe('GET /api/generate/<jobId>', () => {
   it('reports failures, and refuses unknown jobs, models, and endpoints', async () => {
     const provider = fakeProvider({ state: 'failed', error: 'nope' });
     const storage = memoryFiles();
-    expect((await handleJobStatus(query, { provider, storage })).body).toEqual({
+    expect((await handleJobStatus(query, deps(provider, storage))).body).toEqual({
       status: 'failed',
       error: 'nope',
     });
@@ -545,7 +779,8 @@ describe('GET /api/generate/<jobId>', () => {
       { projectId: '../p' },
       { outputType: 'sprite_sheet' },
     ]) {
-      expect((await handleJobStatus({ ...query, ...bad }, { provider, storage })).status).toBe(400);
+      const res = await handleJobStatus({ ...query, ...bad }, deps(provider, storage));
+      expect(res.status).toBe(400);
     }
   });
 });
@@ -734,9 +969,10 @@ describe('generation store', () => {
   });
 
   it('keeps the error when a job can’t be sent', async () => {
+    const error = GENERATION_ERRORS.noKey('fal.ai', ['FAL_KEY']);
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => Response.json({ error: GENERATION_ERRORS.noKey }, { status: 503 })),
+      vi.fn(async () => Response.json({ error }, { status: 503 })),
     );
     const job = await useGenerationStore.getState().start({
       projectId: 'p1',
@@ -744,6 +980,6 @@ describe('generation store', () => {
       draft: defaultDraft(project),
       inputAssetIds: [],
     });
-    expect(job).toMatchObject({ status: 'failed', error: GENERATION_ERRORS.noKey });
+    expect(job).toMatchObject({ status: 'failed', error });
   });
 });

@@ -23,7 +23,7 @@ export async function submitGeneration(body: GenerateRequest): Promise<GenerateR
   const data = (await res.json().catch(() => ({}))) as Partial<GenerateResponse> & {
     error?: string;
   };
-  if (!res.ok || !data.jobId) throw new Error(data.error ?? GENERATION_ERRORS.unreachable);
+  if (!res.ok || !data.jobId) throw new Error(data.error ?? GENERATION_ERRORS.noAnswer);
   return data as GenerateResponse;
 }
 
@@ -53,5 +53,5 @@ export async function checkGeneration(
   // A bad request will never succeed; anything else may on the next check.
   if (res.status === 400)
     return { status: 'failed', error: data.error ?? GENERATION_ERRORS.badRequest };
-  throw new TransientCheckError(data.error ?? GENERATION_ERRORS.unreachable);
+  throw new TransientCheckError(data.error ?? GENERATION_ERRORS.noAnswer);
 }

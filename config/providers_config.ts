@@ -1,5 +1,5 @@
 // AI providers and their model catalogs. Used by Settings → AI providers (src/features/settings/),
-// the Generation panel's model picker (src/features/generation/), the fal.ai adapter
+// the model pickers (Generation panel, Settings, Project Settings), the provider adapters
 // (src/lib/server/generation/), and the provider status route (src/app/api/providers/status/).
 //
 // API keys are never stored here or sent to the browser. They live in `.env` (see .env.example);
@@ -7,7 +7,7 @@
 
 import type { AspectRatioId, OutputTypeId } from './generation_config';
 
-export const PROVIDER_IDS = ['fal', 'anthropic'] as const;
+export const PROVIDER_IDS = ['fal', 'cloudflare', 'anthropic'] as const;
 export type ProviderId = (typeof PROVIDER_IDS)[number];
 
 export interface Provider {
@@ -15,9 +15,9 @@ export interface Provider {
   label: string;
   /** What the app uses it for, shown under the name. */
   purpose: string;
-  /** Name of the server-side environment variable that holds the key. */
-  envKey: string;
-  /** Where to create a key, shown when it's missing. */
+  /** Server-side environment variables the provider needs. All must be set. */
+  envKeys: string[];
+  /** Where to get them, shown when one is missing. */
   keyHelp: string;
   /** False: listed, marked "Coming soon", and not checked. */
   available: boolean;
@@ -27,30 +27,47 @@ export const PROVIDERS: Provider[] = [
   {
     id: 'fal',
     label: 'fal.ai',
-    purpose: 'Generates images and video loops.',
-    envKey: 'FAL_KEY',
-    keyHelp: 'Create a key at fal.ai → Dashboard → Keys.',
+    purpose: 'Generates images and video loops with many models. Paid per generation.',
+    envKeys: ['FAL_KEY'],
+    keyHelp: 'Create a key at fal.ai → Dashboard → Keys, and add a balance under Billing.',
+    available: true,
+  },
+  {
+    id: 'cloudflare',
+    label: 'Cloudflare Workers AI',
+    purpose:
+      'Generates images with FLUX models. A free daily allowance covers testing (no video loops).',
+    envKeys: ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN'],
+    keyHelp:
+      'The account ID is on the Cloudflare dashboard (the same one R2 uses). Create the token under My Profile → API Tokens with the "Workers AI" template.',
     available: true,
   },
   {
     id: 'anthropic',
     label: 'Anthropic (Claude)',
     purpose: 'Writes ad copy for promotional materials.',
-    envKey: 'ANTHROPIC_API_KEY',
+    envKeys: ['ANTHROPIC_API_KEY'],
     keyHelp: 'Create a key at console.anthropic.com → API Keys.',
     available: false,
   },
 ];
 
-/** The input field a fal.ai endpoint takes its reference image(s) in. */
-export type ImageField = 'image_url' | 'image_urls' | 'start_image_url';
+export const providerLabel = (id: ProviderId) => PROVIDERS.find((p) => p.id === id)?.label ?? id;
+export const providerEnvKeys = (id: ProviderId) =>
+  PROVIDERS.find((p) => p.id === id)?.envKeys ?? [];
 
 /**
- * One fal.ai endpoint of a model. A model can have several (text only, one image, several
- * images); the adapter picks the first whose range covers the number of ticked images.
+ * Where an endpoint takes its reference image(s): one URL, a list of URLs, or (Cloudflare
+ * multipart) numbered fields `input_image_0`, `input_image_1`, ….
+ */
+export type ImageField = 'image_url' | 'image_urls' | 'start_image_url' | 'input_image_n';
+
+/**
+ * One endpoint of a model. A model can have several (text only, one image, several images); the
+ * adapter picks the first whose range covers the number of ticked images.
  */
 export interface ModelEndpoint {
-  /** fal.ai endpoint id, checked against fal.ai's OpenAPI schema for the endpoint. */
+  /** fal.ai endpoint id or Cloudflare model id (`@cf/…`). */
   id: string;
   minImages: number;
   maxImages: number;
@@ -59,7 +76,7 @@ export interface ModelEndpoint {
 }
 
 export interface ModelInfo {
-  /** The model's id in this app (stored in settings). Usually its main fal.ai endpoint id. */
+  /** The model's id in this app (stored in settings). Usually its main endpoint id. */
   id: string;
   provider: ProviderId;
   label: string;
@@ -70,11 +87,26 @@ export interface ModelInfo {
   promptMaxChars: number;
   /** Sent with every request to this model. */
   input?: Record<string, unknown>;
-  /** How an aspect ratio is passed. "Match references" (`auto`) leaves the field out. */
+  /** How an aspect ratio is passed (fal). "Model default" (`auto`) leaves the field out. */
   aspect?: { field: string; values: Partial<Record<AspectRatioId, string>> };
+  /** Cloudflare: output `width` and `height` per aspect ratio. "Model default" sends neither. */
+  sizes?: Partial<Record<AspectRatioId, { width: number; height: number }>>;
+  /** Cloudflare: the request body is JSON or multipart form data. */
+  requestFormat?: 'json' | 'multipart';
+  /** Cloudflare: reference images are shrunk to fit this many pixels per side before sending. */
+  referenceMaxSide?: number;
   /** Video models: clip lengths offered and how the loop's end frame is passed. */
   video?: { durationField: string; durations: number[]; endImageField: string };
 }
+
+// Cloudflare FLUX.2 output sizes (width and height 256–1920, multiples of 16).
+const CLOUDFLARE_SIZES: Partial<Record<AspectRatioId, { width: number; height: number }>> = {
+  '1:1': { width: 1024, height: 1024 },
+  '4:3': { width: 1024, height: 768 },
+  '3:4': { width: 768, height: 1024 },
+  '16:9': { width: 1344, height: 768 },
+  '9:16': { width: 768, height: 1344 },
+};
 
 // fal's preset sizes for models that take `image_size` instead of `aspect_ratio`.
 const IMAGE_SIZE_PRESETS: Partial<Record<AspectRatioId, string>> = {
@@ -92,9 +124,10 @@ const ASPECT_RATIO_VALUES: Partial<Record<AspectRatioId, string>> = {
   '9:16': '9:16',
 };
 
-// Models offered in the pickers. Endpoint ids and input fields were checked against fal.ai's
-// OpenAPI schemas (https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=<id>) on 2026-11-30.
-// Where a schema doesn't state an image limit, the limit is the model maker's guidance.
+// Models offered in the pickers, grouped by provider. fal endpoint ids and input fields were
+// checked against fal.ai's OpenAPI schemas
+// (https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=<id>) on 2026-11-30. Where a schema
+// doesn't state an image limit, the limit is the model maker's guidance.
 export const MODELS: ModelInfo[] = [
   {
     id: 'fal-ai/nano-banana-pro',
@@ -210,7 +243,74 @@ export const MODELS: ModelInfo[] = [
     input: { generate_audio: false },
     video: { durationField: 'duration', durations: [5, 10], endImageField: 'end_image_url' },
   },
+
+  // Cloudflare Workers AI, checked against developers.cloudflare.com/workers-ai/models on
+  // 2026-11-30. FLUX.2 models take multipart form data (even for text only) with up to 4
+  // reference images in `input_image_0`…`input_image_3`, each at most 512×512. Cloudflare documents
+  // these fields for FLUX.2 [dev]; [klein] is the same family and is assumed to match.
+  // Free allowance: 10,000 neurons a day (CLOUDFLARE_FREE_NEURONS_PER_DAY).
+  {
+    id: '@cf/black-forest-labs/flux-2-klein-4b',
+    provider: 'cloudflare',
+    label: 'FLUX.2 [klein] 4B',
+    description:
+      'Fast and light. About 100 images a day fit in the free allowance. Takes up to 4 references.',
+    outputTypes: ['image'],
+    endpoints: [
+      {
+        id: '@cf/black-forest-labs/flux-2-klein-4b',
+        minImages: 0,
+        maxImages: 4,
+        imageField: 'input_image_n',
+      },
+    ],
+    promptMaxChars: 2048,
+    requestFormat: 'multipart',
+    sizes: CLOUDFLARE_SIZES,
+    referenceMaxSide: 512,
+  },
+  {
+    id: '@cf/black-forest-labs/flux-2-dev',
+    provider: 'cloudflare',
+    label: 'FLUX.2 [dev]',
+    description:
+      'Better quality, but a few images use up the free daily allowance. Takes up to 4 references.',
+    outputTypes: ['image'],
+    endpoints: [
+      {
+        id: '@cf/black-forest-labs/flux-2-dev',
+        minImages: 0,
+        maxImages: 4,
+        imageField: 'input_image_n',
+      },
+    ],
+    promptMaxChars: 2048,
+    requestFormat: 'multipart',
+    sizes: CLOUDFLARE_SIZES,
+    referenceMaxSide: 512,
+  },
+  {
+    id: '@cf/black-forest-labs/flux-1-schnell',
+    provider: 'cloudflare',
+    label: 'FLUX.1 [schnell]',
+    description: 'Text only and very light. Good for quick drafts; ignores reference images.',
+    outputTypes: ['image'],
+    endpoints: [{ id: '@cf/black-forest-labs/flux-1-schnell', minImages: 0, maxImages: 0 }],
+    promptMaxChars: 2048,
+    requestFormat: 'json',
+    input: { steps: 4 },
+  },
 ];
+
+// ─── Cloudflare Workers AI ─────────────────────────────────────────────────────
+// POST <base>/accounts/<CLOUDFLARE_ACCOUNT_ID>/ai/run/<model id>, `Authorization: Bearer <token>`.
+// Cloudflare answers synchronously, so the result is stored as soon as the request returns.
+export const CLOUDFLARE_API_BASE = 'https://api.cloudflare.com/client/v4';
+export const cloudflareRunUrl = (accountId: string, modelId: string) =>
+  `${CLOUDFLARE_API_BASE}/accounts/${encodeURIComponent(accountId)}/ai/run/${modelId}`;
+// A request that takes longer is abandoned.
+export const CLOUDFLARE_TIMEOUT_MS = 120_000;
+export const CLOUDFLARE_FREE_NEURONS_PER_DAY = 10_000;
 
 // Used when neither the project nor Settings picks a model for an output type.
 export const DEFAULT_MODELS: Partial<Record<OutputTypeId, string>> = {
@@ -218,8 +318,8 @@ export const DEFAULT_MODELS: Partial<Record<OutputTypeId, string>> = {
   video_loop: 'fal-ai/kling-video/v2.5-turbo/pro/image-to-video',
 };
 
-// Generated files are downloaded from the provider into our own storage. Only these hosts (and
-// their subdomains) are fetched, so a provider response can't make the server fetch anything else.
+// fal's generated files are downloaded into our own storage. Only these hosts (and their
+// subdomains) are fetched, so a provider response can't make the server fetch anything else.
 export const PROVIDER_OUTPUT_HOSTS = ['fal.media', 'fal.run', 'fal.ai'];
 
 // Server route that reports which provider keys are set. Used by Settings → AI providers.

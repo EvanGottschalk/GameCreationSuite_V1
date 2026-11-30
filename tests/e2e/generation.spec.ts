@@ -24,7 +24,9 @@ interface Mock {
 async function mockGeneration(page: Page): Promise<Mock> {
   const mock: Mock = { bodies: [], checks: 0 };
   await page.route('**/api/providers/status', (route) =>
-    route.fulfill({ json: { providers: { fal: { keyConfigured: true } } } }),
+    route.fulfill({
+      json: { providers: { fal: { keyConfigured: true }, cloudflare: { keyConfigured: false } } },
+    }),
   );
   await page.route(/\/api\/generate$/, async (route: Route) => {
     const body = route.request().postDataJSON() as Record<string, unknown>;
@@ -173,7 +175,23 @@ test('the panel explains what is missing and shows provider errors', async ({ pa
     .getByRole('checkbox', { name: REFERENCE_BOARD_TEXT.select('Harbor') })
     .check();
   await expect(gen.getByText(text.textOnly)).toBeVisible();
-  const error = GENERATION_ERRORS.providerSaid('User is locked. Reason: Exhausted balance.');
+
+  // A model from a provider that isn't connected (mocked: Cloudflare) says what to add.
+  const modelPicker = gen.getByRole('combobox', { name: text.modelLabel });
+  const defaultModel = await modelPicker.inputValue();
+  await modelPicker.selectOption('@cf/black-forest-labs/flux-2-klein-4b');
+  await expect(
+    gen.getByText(
+      text.noKey('Cloudflare Workers AI', ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN']),
+    ),
+  ).toBeVisible();
+  await expect(generate).toBeDisabled();
+  await modelPicker.selectOption(defaultModel);
+  await expect(generate).toBeEnabled();
+  const error = GENERATION_ERRORS.providerSaid(
+    'fal.ai',
+    'User is locked. Reason: Exhausted balance.',
+  );
   mock.failNext = error;
   await generate.click();
   const entry = gen.locator('[data-job]');

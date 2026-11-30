@@ -2,6 +2,7 @@ import type { OutputTypeId } from '@config/generation_config';
 import {
   DEFAULT_MODELS,
   MODELS,
+  providerLabel,
   type ModelEndpoint,
   type ModelInfo,
 } from '@config/providers_config';
@@ -31,6 +32,11 @@ export function resolveModel(
     if (match) return match;
   }
   return candidates[0];
+}
+
+/** Select options for models, grouped under their provider's name. */
+export function modelOptions(models: ModelInfo[]) {
+  return models.map((m) => ({ value: m.id, label: m.label, group: providerLabel(m.provider) }));
 }
 
 /** Most reference images any of the model's endpoints accepts (0: text only). */

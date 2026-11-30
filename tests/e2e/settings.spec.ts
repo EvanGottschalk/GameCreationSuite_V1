@@ -109,17 +109,18 @@ test('saved layouts can be renamed, made default, and deleted from Settings', as
 
 test('AI providers shows key status and saves default models', async ({ page }) => {
   await page.goto(`${ROUTES.settings}?section=providers`);
-  const fal = page.getByRole('listitem', { name: 'fal.ai' });
-  await expect(fal.getByRole('status')).toHaveText(
-    new RegExp(`${text.providers.keyFound}|${text.providers.keyMissing}`),
-  );
+  for (const name of ['fal.ai', 'Cloudflare Workers AI']) {
+    await expect(page.getByRole('listitem', { name }).getByRole('status')).toHaveText(
+      new RegExp(`${text.providers.keyFound}|${text.providers.keyMissing}`),
+    );
+  }
 
   const label = text.providers.modelLabel('Image');
   const picker = page.getByLabel(label);
   await expect(picker).toHaveValue(DEFAULT_MODELS.image!);
-  const other = MODELS.find(
-    (m) => m.outputTypes.includes('image') && m.id !== DEFAULT_MODELS.image,
-  )!;
+  // Models are grouped by provider; a Cloudflare model can be the default.
+  await expect(picker.locator('optgroup')).toHaveCount(2);
+  const other = MODELS.find((m) => m.outputTypes.includes('image') && m.provider === 'cloudflare')!;
   await picker.selectOption(other.id);
   await page.reload();
   await expect(page.getByLabel(label)).toHaveValue(other.id);

@@ -28,6 +28,7 @@ The pipeline also makes promotional materials (ads, commercials, store art, ad c
 - **Video loops** start from the first ticked image. With Seamless loop on (the default), the clip ends on that same frame.
 - **Videos** on the board are described in the prompt by name and description; no model takes video input yet.
 - **Model choice:** the panel's pick → Project Settings → Generation → Settings → AI providers → the recommended default (Nano Banana Pro for images, Kling 2.5 Turbo Pro for video loops).
+- **Providers:** **fal.ai** (paid per generation; many image models and the video loop models) and **Cloudflare Workers AI** (free daily allowance of 10,000 neurons; images only, with FLUX.2 [klein] 4B, FLUX.2 [dev], and FLUX.1 [schnell]). The model pickers group models by provider, so choosing a model chooses its provider. Either provider can be set up alone; the panel says which keys are missing for the selected model. To test for free, set a Cloudflare model as the default image model in Settings → AI providers. Cloudflare's FLUX.2 models take up to 4 references, which are shrunk to 512 px before sending.
 
 ## Consistency Aids
 - ✅ **Pinned references** (Inspector → Consistency → "Pin the ticked items"): ticked automatically whenever the asset is regenerated.

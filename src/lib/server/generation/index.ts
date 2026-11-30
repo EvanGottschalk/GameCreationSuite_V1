@@ -1,16 +1,30 @@
-import { PROVIDERS } from '@config/providers_config';
+import { providerEnvKeys, type ProviderId } from '@config/providers_config';
+import { providerConfigured } from '../providerStatus';
+import { createCloudflareProvider } from './cloudflareProvider';
 import { createFalProvider } from './falProvider';
 import type { GenerationProvider } from './GenerationProvider';
 
-let cached: { key: string; provider: GenerationProvider } | null = null;
+const cache = new Map<ProviderId, { keys: string; provider: GenerationProvider }>();
 
-/** The fal.ai provider, or null when FAL_KEY isn't set. Read on every call, so .env changes apply. */
+/**
+ * The adapter for a provider, or null when its keys aren't all set in `env`. The environment is
+ * read on every call, so .env changes apply after a restart without a rebuild.
+ */
 export function getGenerationProvider(
+  id: ProviderId,
   env: Record<string, string | undefined> = process.env,
 ): GenerationProvider | null {
-  const envKey = PROVIDERS.find((p) => p.id === 'fal')!.envKey;
-  const key = env[envKey]?.trim();
-  if (!key) return null;
-  if (cached?.key !== key) cached = { key, provider: createFalProvider(key) };
-  return cached.provider;
+  const envKeys = providerEnvKeys(id);
+  if (!providerConfigured(envKeys, env)) return null;
+  const values = envKeys.map((k) => env[k]!.trim());
+  const keys = values.join('\n');
+  const cached = cache.get(id);
+  if (cached?.keys === keys) return cached.provider;
+
+  let provider: GenerationProvider;
+  if (id === 'fal') provider = createFalProvider(values[0]);
+  else if (id === 'cloudflare') provider = createCloudflareProvider(values[0], values[1]);
+  else return null;
+  cache.set(id, { keys, provider });
+  return provider;
 }

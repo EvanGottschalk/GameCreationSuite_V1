@@ -10,11 +10,21 @@ export interface ProviderStatus {
 
 export type ProviderStatusResponse = { providers: Partial<Record<ProviderId, ProviderStatus>> };
 
-/** Which available providers have a non-empty key in `env`. Unavailable providers are left out. */
+/** True if every environment variable the provider needs is set and not empty. */
+export function providerConfigured(
+  envKeys: string[],
+  env: Record<string, string | undefined>,
+): boolean {
+  return envKeys.length > 0 && envKeys.every((k) => !!env[k]?.trim());
+}
+
+/**
+ * Which available providers have all their keys in `env`. Unavailable providers are left out.
+ */
 export function providerKeyStatus(env: Record<string, string | undefined>): ProviderStatusResponse {
   const providers: ProviderStatusResponse['providers'] = {};
   for (const p of PROVIDERS) {
-    if (p.available) providers[p.id] = { keyConfigured: !!env[p.envKey]?.trim() };
+    if (p.available) providers[p.id] = { keyConfigured: providerConfigured(p.envKeys, env) };
   }
   return { providers };
 }

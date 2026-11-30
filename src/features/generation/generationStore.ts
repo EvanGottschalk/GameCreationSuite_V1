@@ -203,9 +203,9 @@ export const useGenerationStore = create<GenerationState>()(
           const basedOn = job.basedOnAssetId
             ? assets.assets.find((a) => a.id === job.basedOnAssetId)
             : undefined;
-          // fal returns image sizes; a video's size and length are read in the browser.
+          // fal returns image sizes; otherwise (videos, Cloudflare images) they're read here.
           const file =
-            kind === 'video'
+            kind === 'video' || !job.output.width
               ? {
                   ...job.output,
                   ...(await probeMediaUrl(fileUrl(job.output.key), job.output.mimeType)),

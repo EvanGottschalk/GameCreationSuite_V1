@@ -1,4 +1,5 @@
 import { GENERATION_ERRORS, OUTPUT_ASSET_KIND, OUTPUT_TYPES } from '@config/generation_config';
+import { providerEnvKeys, providerLabel, type ProviderId } from '@config/providers_config';
 import {
   isFileId,
   isSafeId,
@@ -15,14 +16,14 @@ import {
 } from '@/lib/schemas/generation';
 import type { StorageService } from '../storage/StorageService';
 import { ProviderError, type GenerationProvider } from './GenerationProvider';
-import { findSavedOutput, saveOutput } from './outputs';
+import { findSavedOutput, saveOutput, storeGeneratedFile } from './outputs';
 
-// The work behind POST /api/generate and GET /api/generate/<jobId>. The provider and storage are
+// The work behind POST /api/generate and GET /api/generate/<jobId>. Providers and storage are
 // passed in, so these are unit-tested with fakes.
 
 export interface GenerationDeps {
-  /** Null when the provider's key isn't set. */
-  provider: GenerationProvider | null;
+  /** The adapter for a provider, or null when its keys aren't set. */
+  providerFor: (id: ProviderId) => GenerationProvider | null;
   storage: StorageService;
   fetchFile?: typeof fetch;
 }
@@ -30,11 +31,13 @@ export interface GenerationDeps {
 type Answer<T> = { status: number; body: T | { error: string } };
 
 const fail = (status: number, error: string) => ({ status, body: { error } });
+const noKey = (id: ProviderId) =>
+  fail(503, GENERATION_ERRORS.noKey(providerLabel(id), providerEnvKeys(id)));
 
-/** Checks the request, builds the prompt, reads the reference files, and queues the job. */
+/** Checks the request, builds the prompt, reads the reference files, and sends the job. */
 export async function handleGenerate(
   raw: unknown,
-  { provider, storage }: GenerationDeps,
+  { providerFor, storage }: GenerationDeps,
 ): Promise<Answer<GenerateResponse>> {
   const parsed = generateRequestSchema.safeParse(raw);
   if (!parsed.success || !isSafeId(parsed.data.projectId)) {
@@ -42,13 +45,14 @@ export async function handleGenerate(
   }
   const req = parsed.data;
   const type = OUTPUT_TYPES.find((t) => t.id === req.outputType);
-  if (!type?.available || !OUTPUT_ASSET_KIND[req.outputType]) {
-    return fail(400, GENERATION_ERRORS.unavailableType);
-  }
+  const kind = OUTPUT_ASSET_KIND[req.outputType];
+  if (!type?.available || !kind) return fail(400, GENERATION_ERRORS.unavailableType);
   const model = findModel(req.modelId);
-  if (!model?.outputTypes.includes(req.outputType))
+  if (!model?.outputTypes.includes(req.outputType)) {
     return fail(400, GENERATION_ERRORS.unknownModel);
-  if (!provider) return fail(503, GENERATION_ERRORS.noKey);
+  }
+  const provider = providerFor(model.provider);
+  if (!provider) return noKey(model.provider);
 
   // Every image must be an image file of this project.
   for (const image of req.images) {
@@ -75,7 +79,7 @@ export async function handleGenerate(
   }
 
   try {
-    const jobId = await provider.submit({
+    const { jobId, file } = await provider.submit({
       model,
       endpoint: picked.endpoint,
       prompt,
@@ -84,6 +88,8 @@ export async function handleGenerate(
       durationSeconds: req.durationSeconds,
       loop: req.loop,
     });
+    // Synchronous providers finished already: store the file so the first check finds it.
+    if (file) await storeGeneratedFile(file, { projectId: req.projectId, jobId, kind }, storage);
     return {
       status: 202,
       body: {
@@ -96,7 +102,7 @@ export async function handleGenerate(
     };
   } catch (error) {
     if (error instanceof ProviderError) return fail(error.status, error.message);
-    return fail(502, GENERATION_ERRORS.unreachable);
+    return fail(502, GENERATION_ERRORS.unreachable(providerLabel(model.provider)));
   }
 }
 
@@ -114,7 +120,7 @@ export interface JobQuery {
  */
 export async function handleJobStatus(
   query: JobQuery,
-  { provider, storage, fetchFile }: GenerationDeps,
+  { providerFor, storage, fetchFile }: GenerationDeps,
 ): Promise<Answer<JobStatusResponse>> {
   const { jobId, modelId, endpointId, projectId, outputType } = query;
   const kind = outputType
@@ -124,10 +130,13 @@ export async function handleJobStatus(
   if (!isFileId(jobId) || !projectId || !isSafeId(projectId) || !kind || !model || !endpointId) {
     return fail(400, GENERATION_ERRORS.badRequest);
   }
-  if (!provider) return fail(503, GENERATION_ERRORS.noKey);
 
+  // A stored result needs no provider (and no key).
   const saved = await findSavedOutput(storage, projectId, jobId, kind);
   if (saved) return { status: 200, body: { status: 'succeeded', file: saved } };
+
+  const provider = providerFor(model.provider);
+  if (!provider) return noKey(model.provider);
 
   try {
     const state = await provider.check(endpointId, jobId);
@@ -135,8 +144,9 @@ export async function handleJobStatus(
       return { status: 200, body: { status: 'queued', position: state.position } };
     }
     if (state.state === 'running') return { status: 200, body: { status: 'running' } };
-    if (state.state === 'failed')
+    if (state.state === 'failed') {
       return { status: 200, body: { status: 'failed', error: state.error } };
+    }
     try {
       const file = await saveOutput(state.output, { projectId, jobId, kind }, storage, fetchFile);
       return { status: 200, body: { status: 'succeeded', file } };
@@ -146,6 +156,6 @@ export async function handleJobStatus(
     }
   } catch (error) {
     if (error instanceof ProviderError) return fail(error.status, error.message);
-    return fail(502, GENERATION_ERRORS.unreachable);
+    return fail(502, GENERATION_ERRORS.unreachable(providerLabel(model.provider)));
   }
 }

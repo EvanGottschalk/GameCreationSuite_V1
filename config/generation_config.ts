@@ -166,7 +166,8 @@ export const GENERATION_PANEL_TEXT = {
   needsImage: 'Tick an image to animate. Video loops start from the first ticked image.',
   needsInput: 'Write instructions or tick at least one reference.',
   tooManyActive: (n: number) => `Up to ${n} generations run at once. Wait for one to finish.`,
-  noKey: 'fal.ai isn’t connected. Add FAL_KEY to .env, then restart the server.',
+  noKey: (provider: string, envKeys: string[]) =>
+    `${provider} isn’t connected. Add ${envKeys.join(' and ')} to .env and restart the server, or pick a model from another provider.`,
   openProviders: 'AI provider settings',
   imagesCapped: (model: string, max: number, ticked: number) =>
     max === 1
@@ -218,13 +219,20 @@ export const GENERATION_ERRORS = {
   badRequest: 'The generation request was incomplete.',
   unknownModel: 'That model isn’t available.',
   unavailableType: 'That output type isn’t available yet.',
-  noKey: 'fal.ai isn’t connected. Add FAL_KEY to .env, then restart the server.',
+  noKey: (provider: string, envKeys: string[]) =>
+    `${provider} isn’t connected. Add ${envKeys.join(' and ')} to .env, then restart the server.`,
   needsImage: 'This model needs a reference image.',
   missingFile: (name: string) => `The file for “${name}” couldn’t be found.`,
-  rejectedKey: 'fal.ai rejected the API key. Check FAL_KEY in .env.',
-  providerSaid: (message: string) => `fal.ai: ${message}`,
-  providerFailed: (status: number) => `fal.ai couldn’t run this request (error ${status}).`,
-  unreachable: 'fal.ai couldn’t be reached. Check your connection and try again.',
+  rejectedKey: (provider: string, envKeys: string[]) =>
+    `${provider} rejected the key. Check ${envKeys.join(' and ')} in .env.`,
+  providerSaid: (provider: string, message: string) => `${provider}: ${message}`,
+  providerFailed: (provider: string, status: number) =>
+    `${provider} couldn’t run this request (error ${status}).`,
+  unreachable: (provider: string) =>
+    `${provider} couldn’t be reached. Check your connection and try again.`,
+  noAnswer: 'The generation server didn’t answer. Try again.',
+  downloadFailed: 'The finished file couldn’t be downloaded. Try again.',
+  lostResult: 'This result is no longer stored. Generate it again.',
   noOutput: 'The model finished without returning a file.',
   blocked: 'The model’s safety filter blocked this result. Try different instructions.',
   badOutput: 'The model returned a file that couldn’t be saved.',

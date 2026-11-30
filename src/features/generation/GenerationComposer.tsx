@@ -24,7 +24,7 @@ import { countByKind, NO_CATEGORY } from '@/features/assets/assetQuery';
 import { AssetThumb } from '@/features/assets/AssetThumb';
 import { categoryOptions } from '@/features/assets/hooks';
 import type { ResolvedCategory } from '@/features/projects/categories';
-import { modelsFor } from '@/lib/models';
+import { modelOptions, modelsFor } from '@/lib/models';
 import type { Asset } from '@/lib/schemas/asset';
 import type { GenerationDraft } from '@/lib/schemas/generation';
 import type { PreparedGeneration } from './prepareGeneration';
@@ -163,7 +163,7 @@ export function GenerationComposer({
             label={text.modelLabel}
             value={model?.id ?? ''}
             title={model?.description}
-            options={models.map((m) => ({ value: m.id, label: m.label }))}
+            options={modelOptions(models)}
             onChange={(e) =>
               setDraft({ models: { ...draft.models, [draft.outputType]: e.target.value } })
             }

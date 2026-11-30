@@ -133,9 +133,12 @@ export const APP_SETTINGS_TEXT = {
     checkFailed: 'Couldn’t check',
     checkFailedBody: 'The server didn’t answer. Make sure it’s running, then check again.',
     checkAgain: 'Check again',
-    missingBody: (envKey: string) => `Add ${envKey} to your .env file, then restart the server.`,
-    foundBody: (envKey: string) =>
-      `${envKey} is set. It’s checked with the provider the first time you generate.`,
+    missingBody: (envKeys: string[]) =>
+      `Add ${envKeys.join(' and ')} to your .env file, then restart the server.`,
+    foundBody: (envKeys: string[]) =>
+      `${envKeys.join(' and ')} ${envKeys.length === 1 ? 'is' : 'are'} set. ${
+        envKeys.length === 1 ? 'It’s' : 'They’re'
+      } checked with the provider the first time you generate.`,
     comingSoonBody: 'Used from a later update.',
     modelsHeading: 'Default models',
     modelsHelp: 'Used for new generations unless a project picks its own model.',

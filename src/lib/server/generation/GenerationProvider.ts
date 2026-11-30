@@ -14,12 +14,26 @@ export interface GenerationRequest {
   loop: boolean;
 }
 
-/** A finished result before it's copied into our storage. */
+/** A finished result before it's copied into our storage: a link to download (fal)… */
 export interface ProviderOutput {
   url: string;
   mimeType?: string;
   width?: number;
   height?: number;
+}
+
+/** …or the file itself, for providers that answer right away (Cloudflare). */
+export interface GeneratedFile {
+  data: Uint8Array;
+  mimeType: string;
+  width?: number;
+  height?: number;
+}
+
+export interface SubmitResult {
+  jobId: string;
+  /** Set when the provider finished during the request; it's stored under `jobId` at once. */
+  file?: GeneratedFile;
 }
 
 export type ProviderJobState =
@@ -29,12 +43,15 @@ export type ProviderJobState =
   | { state: 'failed'; error: string };
 
 /**
- * An AI provider that runs generation jobs. fal.ai is the first (falProvider.ts); others plug in
- * behind the same interface.
+ * An AI provider that runs generation jobs: fal.ai (falProvider.ts, queued) and Cloudflare Workers
+ * AI (cloudflareProvider.ts, answers right away). Others plug in behind the same interface.
  */
 export interface GenerationProvider {
-  /** Uploads the reference images, queues the job, and returns the provider's job id. */
-  submit(request: GenerationRequest): Promise<string>;
+  /**
+   * Sends the job. Queued providers return their job id; synchronous ones also return the file
+   * (with a job id they make up), which the handler stores so later checks find it.
+   */
+  submit(request: GenerationRequest): Promise<SubmitResult>;
   /** Where a job is. A job the provider ran but couldn't finish is `failed`, not thrown. */
   check(endpointId: string, jobId: string): Promise<ProviderJobState>;
 }

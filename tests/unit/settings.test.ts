@@ -165,7 +165,9 @@ describe('parseAppSettings', () => {
 describe('providerKeyStatus', () => {
   it('reports whether each available provider key is set, never the key', () => {
     const res = providerKeyStatus({ FAL_KEY: 'secret-value', ANTHROPIC_API_KEY: 'other' });
-    expect(res).toEqual({ providers: { fal: { keyConfigured: true } } });
+    expect(res).toEqual({
+      providers: { fal: { keyConfigured: true }, cloudflare: { keyConfigured: false } },
+    });
     expect(JSON.stringify(res)).not.toContain('secret-value');
   });
 

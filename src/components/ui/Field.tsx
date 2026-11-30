@@ -103,6 +103,28 @@ export interface SelectOption {
   value: string;
   label: string;
   disabled?: boolean;
+  /** Options with a group are shown under that heading (an <optgroup>), in order of first use. */
+  group?: string;
+}
+
+/** Renders options, wrapping consecutive grouped ones in <optgroup>s. Shared by the selects. */
+export function SelectOptions({ options }: { options: SelectOption[] }) {
+  const option = (o: SelectOption) => (
+    <option key={o.value} value={o.value} disabled={o.disabled}>
+      {o.label}
+    </option>
+  );
+  const groups = [...new Set(options.flatMap((o) => (o.group ? [o.group] : [])))];
+  return (
+    <>
+      {options.filter((o) => !o.group).map(option)}
+      {groups.map((group) => (
+        <optgroup key={group} label={group}>
+          {options.filter((o) => o.group === group).map(option)}
+        </optgroup>
+      ))}
+    </>
+  );
 }
 
 export function SelectField({
@@ -128,11 +150,7 @@ export function SelectField({
           )}
           {...rest}
         >
-          {options.map((o) => (
-            <option key={o.value} value={o.value} disabled={o.disabled}>
-              {o.label}
-            </option>
-          ))}
+          <SelectOptions options={options} />
         </select>
       )}
     </FieldShell>

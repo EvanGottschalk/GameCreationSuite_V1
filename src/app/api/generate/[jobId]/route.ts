@@ -23,7 +23,7 @@ export async function GET(request: Request, context: Context) {
       projectId: params.get(JOB_QUERY.project),
       outputType: params.get(JOB_QUERY.type),
     },
-    { provider: getGenerationProvider(), storage: getStorageService() },
+    { providerFor: (id) => getGenerationProvider(id), storage: getStorageService() },
   );
   return NextResponse.json(result.body, { status: result.status, headers: JOB_RESPONSE_HEADERS });
 }

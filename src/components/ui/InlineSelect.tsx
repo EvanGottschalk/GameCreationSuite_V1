@@ -1,6 +1,6 @@
 import type { SelectHTMLAttributes } from 'react';
 import { cn } from '@/lib/cn';
-import type { SelectOption } from './Field';
+import { SelectOptions, type SelectOption } from './Field';
 
 export interface InlineSelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
   /** Accessible name (there's no visible label; the selected option says what it is). */
@@ -20,11 +20,7 @@ export function InlineSelect({ label, options, className, ...rest }: InlineSelec
       )}
       {...rest}
     >
-      {options.map((o) => (
-        <option key={o.value} value={o.value} disabled={o.disabled}>
-          {o.label}
-        </option>
-      ))}
+      <SelectOptions options={options} />
     </select>
   );
 }

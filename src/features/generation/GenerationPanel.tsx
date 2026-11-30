@@ -9,6 +9,7 @@ import {
   GENERATION_TOAST_TEXT,
 } from '@config/generation_config';
 import { GENERATION_MODE_TEXT, type PresetStep } from '@config/panel_config';
+import { providerEnvKeys, providerLabel } from '@config/providers_config';
 import { pickAssets } from '@/features/assets/assetQuery';
 import { useCategories, useProjectAssets } from '@/features/assets/hooks';
 import { PanelEmpty, PanelShell } from '@/features/assets/PanelShell';
@@ -65,9 +66,14 @@ export function GenerationPanel({ params }: { params?: PresetStep['params'] }) {
   );
 
   const active = jobs.filter(isActive).length;
-  const keyMissing = status.kind === 'ready' && !status.data.providers.fal?.keyConfigured;
+  // The selected model's provider must be connected.
+  const keyMissing =
+    !!model && status.kind === 'ready' && !status.data.providers[model.provider]?.keyConfigured;
   const blocker = keyMissing
-    ? { message: text.noKey, showSettingsLink: true }
+    ? {
+        message: text.noKey(providerLabel(model.provider), providerEnvKeys(model.provider)),
+        showSettingsLink: true,
+      }
     : active >= GENERATION_LIMITS.activeJobsMax
       ? { message: text.tooManyActive(GENERATION_LIMITS.activeJobsMax), showSettingsLink: false }
       : null;

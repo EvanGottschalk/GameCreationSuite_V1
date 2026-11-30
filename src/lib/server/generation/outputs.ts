@@ -4,7 +4,7 @@ import { PROVIDER_OUTPUT_HOSTS } from '@config/providers_config';
 import { makeFileKey, mimeTypeForKey, possibleKeys, type UploadKind } from '@/lib/files/fileKeys';
 import type { FileRef } from '@/lib/schemas/asset';
 import type { StorageService } from '../storage/StorageService';
-import { ProviderError, type ProviderOutput } from './GenerationProvider';
+import { ProviderError, type GeneratedFile, type ProviderOutput } from './GenerationProvider';
 
 // Generated files are copied from the provider into our StorageService right away, because
 // provider links expire. A job's file is stored as `<projectId>/<jobId>.<ext>`, so checking a
@@ -64,7 +64,7 @@ export async function saveOutput(
   try {
     res = await fetchFile(output.url, { redirect: 'error' });
   } catch {
-    throw new ProviderError(GENERATION_ERRORS.unreachable, 502);
+    throw new ProviderError(GENERATION_ERRORS.downloadFailed, 502);
   }
   if (!res.ok || !res.body) throw new ProviderError(GENERATION_ERRORS.badOutput, 502);
 
@@ -86,6 +86,28 @@ export async function saveOutput(
       const size = (await storage.size(key)) ?? 0;
       return { key, mimeType, size, width: output.width, height: output.height };
     }
+    throw new ProviderError(GENERATION_ERRORS.badOutput, 502);
+  }
+}
+
+/**
+ * Stores a file a provider returned directly (Cloudflare) for the job, after the same type and
+ * size checks as uploads. Throws ProviderError with a message that is safe to show.
+ */
+export async function storeGeneratedFile(
+  file: GeneratedFile,
+  target: { projectId: string; jobId: string; kind: UploadKind },
+  storage: StorageService,
+): Promise<FileRef> {
+  const rule = UPLOAD_RULES[target.kind];
+  if (!(file.mimeType in rule.types) || file.data.byteLength > rule.maxBytes) {
+    throw new ProviderError(GENERATION_ERRORS.badOutput, 502);
+  }
+  const key = makeFileKey(target.projectId, target.jobId, file.mimeType);
+  try {
+    const { size } = await storage.put(key, new Blob([file.data as BlobPart]).stream());
+    return { key, mimeType: file.mimeType, size, width: file.width, height: file.height };
+  } catch {
     throw new ProviderError(GENERATION_ERRORS.badOutput, 502);
   }
 }

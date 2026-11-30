@@ -1,5 +1,6 @@
 import { createFalClient } from '@fal-ai/client';
 import { GENERATION_ERRORS } from '@config/generation_config';
+import { providerLabel } from '@config/providers_config';
 import { falErrorMessage, falInput, falOutput } from './falRequest';
 import {
   ProviderError,
@@ -21,7 +22,7 @@ export function createFalProvider(key: string): GenerationProvider {
         const { request_id } = await fal.queue.submit(request.endpoint.id, {
           input: falInput(request, imageUrls),
         });
-        return request_id;
+        return { jobId: request_id };
       } catch (error) {
         const { message, status } = falErrorMessage(error);
         throw new ProviderError(message, status);
@@ -44,7 +45,10 @@ export function createFalProvider(key: string): GenerationProvider {
 
       const failure = (status as { error?: unknown }).error;
       if (typeof failure === 'string' && failure) {
-        return { state: 'failed', error: GENERATION_ERRORS.providerSaid(failure) };
+        return {
+          state: 'failed',
+          error: GENERATION_ERRORS.providerSaid(providerLabel('fal'), failure),
+        };
       }
       try {
         const { data } = await fal.queue.result(endpointId, { requestId: jobId });

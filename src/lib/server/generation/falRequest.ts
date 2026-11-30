@@ -1,4 +1,5 @@
 import { GENERATION_ERRORS } from '@config/generation_config';
+import { providerEnvKeys, providerLabel } from '@config/providers_config';
 import type { GenerationRequest, ProviderOutput } from './GenerationProvider';
 
 // Pure helpers for the fal.ai adapter: request input, result parsing, and error messages.
@@ -67,11 +68,13 @@ export function falOutput(data: unknown): ProviderOutput | { error: string } {
   };
 }
 
+const FAL = providerLabel('fal');
+
 /** A message that is safe to show for an error thrown by the fal.ai client. */
 export function falErrorMessage(error: unknown): { message: string; status: number } {
   const e = error as { status?: unknown; body?: { detail?: unknown } } | null;
   if (!e || typeof e.status !== 'number') {
-    return { message: GENERATION_ERRORS.unreachable, status: 502 };
+    return { message: GENERATION_ERRORS.unreachable(FAL), status: 502 };
   }
   const detail = e.body?.detail;
   let said: string | undefined;
@@ -83,9 +86,9 @@ export function falErrorMessage(error: unknown): { message: string; status: numb
       .join('; ');
   }
   // fal's own reason comes first: a 403 can mean a locked account (e.g. no balance), not a bad key.
-  if (said) return { message: GENERATION_ERRORS.providerSaid(said), status: 502 };
+  if (said) return { message: GENERATION_ERRORS.providerSaid(FAL, said), status: 502 };
   if (e.status === 401 || e.status === 403) {
-    return { message: GENERATION_ERRORS.rejectedKey, status: 502 };
+    return { message: GENERATION_ERRORS.rejectedKey(FAL, providerEnvKeys('fal')), status: 502 };
   }
-  return { message: GENERATION_ERRORS.providerFailed(e.status), status: 502 };
+  return { message: GENERATION_ERRORS.providerFailed(FAL, e.status), status: 502 };
 }

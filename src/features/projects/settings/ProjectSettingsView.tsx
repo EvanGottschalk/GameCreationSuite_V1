@@ -25,7 +25,7 @@ import { ChoiceCards } from '@/components/ui/ChoiceCards';
 import { SelectField, TextAreaField, TextField } from '@/components/ui/Field';
 import { TagInput } from '@/components/ui/TagInput';
 import { Tabs } from '@/components/ui/Tabs';
-import { modelsFor, resolveModel } from '@/lib/models';
+import { modelOptions, modelsFor, resolveModel } from '@/lib/models';
 import type { Project } from '@/lib/schemas/project';
 import { useAppSettingsStore } from '@/stores/appSettingsStore';
 import { toast } from '@/stores/toastStore';
@@ -191,7 +191,7 @@ function SettingsForm({ project }: { project: Project }) {
                   className="sm:max-w-md"
                   options={[
                     { value: '', label: text.generation.appDefault(appDefault?.label ?? '') },
-                    ...modelsFor(type.id).map((m) => ({ value: m.id, label: m.label })),
+                    ...modelOptions(modelsFor(type.id)),
                   ]}
                   onChange={(e) => {
                     const next = { ...overrides };

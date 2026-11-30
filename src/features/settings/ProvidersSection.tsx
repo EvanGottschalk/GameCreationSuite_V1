@@ -7,7 +7,7 @@ import { OUTPUT_TYPES } from '@config/generation_config';
 import { PROVIDERS, type Provider } from '@config/providers_config';
 import { Button } from '@/components/ui/Button';
 import { SelectField } from '@/components/ui/Field';
-import { maxReferenceImages, modelsFor, resolveModel } from '@/lib/models';
+import { maxReferenceImages, modelOptions, modelsFor, resolveModel } from '@/lib/models';
 import { useAppSettingsStore } from '@/stores/appSettingsStore';
 import { toast } from '@/stores/toastStore';
 import { Pill, SettingGroup } from './SettingRow';
@@ -36,10 +36,10 @@ function ProviderCard({ provider, status }: { provider: Provider; status: Status
         {text.keyFound}
       </Pill>
     );
-    body = text.foundBody(provider.envKey);
+    body = text.foundBody(provider.envKeys);
   } else {
     pill = <Pill tone="warning">{text.keyMissing}</Pill>;
-    body = `${text.missingBody(provider.envKey)} ${provider.keyHelp}`;
+    body = `${text.missingBody(provider.envKeys)} ${provider.keyHelp}`;
   }
 
   return (
@@ -132,7 +132,7 @@ export function ProvidersSection() {
                   .join(' ')}
                 value={selected?.id ?? ''}
                 className="sm:max-w-md"
-                options={models.map((m) => ({ value: m.id, label: m.label }))}
+                options={modelOptions(models)}
                 onChange={(e) =>
                   useAppSettingsStore.getState().setDefaultModel(type.id, e.target.value)
                 }
