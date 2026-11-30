@@ -246,8 +246,8 @@ export const MODELS: ModelInfo[] = [
 
   // Cloudflare Workers AI, checked against developers.cloudflare.com/workers-ai/models on
   // 2026-11-30. FLUX.2 models take multipart form data (even for text only) with up to 4
-  // reference images in `input_image_0`…`input_image_3`, each at most 512×512. Cloudflare documents
-  // these fields for FLUX.2 [dev]; [klein] is the same family and is assumed to match.
+  // reference images in `input_image_0`…`input_image_3`, each at most 512×512 (documented for
+  // FLUX.2 [dev]; confirmed live for [klein] 4B on 2026-11-30). Answers are base64 JPEG.
   // Free allowance: 10,000 neurons a day (CLOUDFLARE_FREE_NEURONS_PER_DAY).
   {
     id: '@cf/black-forest-labs/flux-2-klein-4b',
