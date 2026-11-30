@@ -10,6 +10,7 @@ import {
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { cn } from '@/lib/cn';
+import { useAssetStore } from '@/features/assets/assetStore';
 import { useProjectStore } from '@/features/projects/projectStore';
 import { useLayoutStore } from '@/features/workspace/layoutStore';
 import { useAppSettingsStore } from '@/stores/appSettingsStore';
@@ -30,12 +31,13 @@ function useStorageUsage(): StorageUsage | null {
   const currentLayout = useLayoutStore((s) => s.currentLayout);
   const ui = useUiStore((s) => s.accentIntensity + s.density + s.themePreference);
   const models = useAppSettingsStore((s) => s.defaultModels);
+  const assets = useAssetStore((s) => s.assets);
 
   useEffect(() => {
-    // Persist middleware writes synchronously inside set(), so storage is current here.
+    // Persist middleware and the repositories write synchronously, so storage is current here.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setUsage(measureStorage(localStorage));
-  }, [projects, layouts, currentLayout, ui, models]);
+  }, [projects, layouts, currentLayout, ui, models, assets]);
 
   return usage;
 }
@@ -47,6 +49,11 @@ export function StorageSection() {
   const layoutCount = useLayoutStore((s) => s.userPresets.length);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const usageLabelId = useId();
+  const assets = useAssetStore((s) => s.assets);
+  // Files shared by duplicated projects are counted once.
+  const fileBytes = [
+    ...new Map(assets.flatMap((a) => (a.file ? [[a.file.key, a.file.size]] : []))).values(),
+  ].reduce((sum, n) => sum + n, 0);
 
   const counts: Record<StorageAreaId, number> = {
     projects: projectCount,
@@ -107,7 +114,13 @@ export function StorageSection() {
             ))}
           </ul>
         )}
-        <p className="text-xs text-fg-muted">{text.filesNote}</p>
+        <div className="flex flex-col gap-1 border-t border-line pt-3">
+          <p className="flex items-baseline justify-between gap-4 text-sm">
+            <span className="text-fg">{text.filesLabel}</span>
+            <span className="text-fg-muted tabular-nums">{formatBytes(fileBytes)}</span>
+          </p>
+          <p className="text-xs text-fg-muted">{text.filesHelp}</p>
+        </div>
       </SettingGroup>
 
       <SettingGroup title={text.resetHeading}>

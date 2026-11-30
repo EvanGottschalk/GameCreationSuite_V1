@@ -14,7 +14,9 @@ import { Button } from '@/components/ui/Button';
 import { WorkspaceEmpty } from '@/app/workspace/WorkspaceEmpty';
 import { CreateProjectDialog } from '@/features/projects/CreateProjectDialog';
 import { useProjectStore } from '@/features/projects/projectStore';
+import { useAssetStore } from '@/features/assets/assetStore';
 import { useLayoutStore } from './layoutStore';
+import { WorkspaceProjectContext } from './WorkspaceProjectContext';
 import { PANEL_COMPONENTS } from './panelRegistry';
 import { PresetDialogs, type PresetDialog } from './PresetDialogs';
 import { ProjectSwitcher } from './ProjectSwitcher';
@@ -60,6 +62,7 @@ function useWorkspaceProject() {
 
   useEffect(() => {
     void useProjectStore.getState().load();
+    void useAssetStore.getState().load();
   }, []);
 
   useEffect(() => {
@@ -99,15 +102,17 @@ export function Workspace() {
         <WorkspaceEmpty reason={current.status} onNewProject={() => setCreating(true)} />
       )}
       {ready && (
-        <div className="relative min-h-0 flex-1 bg-bg">
-          <DockviewReact
-            components={PANEL_COMPONENTS}
-            watermarkComponent={DockWatermark}
-            onReady={dock.onReady}
-            theme={DOCK_THEME}
-            getTabContextMenuItems={tabContextMenu}
-          />
-        </div>
+        <WorkspaceProjectContext.Provider value={current.project}>
+          <div className="relative min-h-0 flex-1 bg-bg">
+            <DockviewReact
+              components={PANEL_COMPONENTS}
+              watermarkComponent={DockWatermark}
+              onReady={dock.onReady}
+              theme={DOCK_THEME}
+              getTabContextMenuItems={tabContextMenu}
+            />
+          </div>
+        </WorkspaceProjectContext.Provider>
       )}
       <PresetDialogs dialog={dialog} onClose={() => setDialog(null)} dock={dock} />
       <CreateProjectDialog open={creating} onClose={() => setCreating(false)} />

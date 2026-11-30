@@ -4,13 +4,15 @@ import { cn } from '@/lib/cn';
 
 export interface CheckboxProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> {
   label: string;
+  /** Keep the label for screen readers only (e.g. a checkbox on a thumbnail). */
+  hideLabel?: boolean;
 }
 
 /**
  * Native checkbox (keeps keyboard + form behavior) with a custom box. Checked = violet, because
  * checking items is selection. This is the control the Reference Board uses to pick generation inputs.
  */
-export function Checkbox({ label, className, ...rest }: CheckboxProps) {
+export function Checkbox({ label, hideLabel = false, className, ...rest }: CheckboxProps) {
   const id = useId();
   return (
     <label
@@ -35,7 +37,7 @@ export function Checkbox({ label, className, ...rest }: CheckboxProps) {
           className="pointer-events-none absolute inset-0.5 size-3.5 text-accent-contrast opacity-0 peer-checked:opacity-100"
         />
       </span>
-      <span className="text-fg">{label}</span>
+      <span className={hideLabel ? 'sr-only' : 'text-fg'}>{label}</span>
     </label>
   );
 }

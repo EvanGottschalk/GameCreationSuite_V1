@@ -18,6 +18,8 @@ export interface SegmentedControlProps<T extends string> {
   onChange: (value: T) => void;
   /** Icons only; the label becomes the accessible name and tooltip. */
   iconOnly?: boolean;
+  /** `sm` for panel toolbars. */
+  size?: 'sm' | 'md';
   className?: string;
 }
 
@@ -28,6 +30,7 @@ export function SegmentedControl<T extends string>({
   value,
   onChange,
   iconOnly = false,
+  size = 'md',
   className,
 }: SegmentedControlProps<T>) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -77,7 +80,7 @@ export function SegmentedControl<T extends string>({
             onClick={() => onChange(option.value)}
             className={cn(
               'inline-flex items-center justify-center gap-2 rounded-input transition-colors duration-fast',
-              iconOnly ? 'size-7' : 'h-8 px-3 text-sm',
+              iconOnly ? 'size-7' : size === 'sm' ? 'h-7 px-2 text-xs' : 'h-8 px-3 text-sm',
               checked ? 'bg-surface-raised text-fg shadow-panel' : 'text-fg-muted hover:text-fg',
             )}
           >

@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import type { Project } from '@/lib/schemas/project';
 import { toast } from '@/stores/toastStore';
-import { useProjectStore } from './projectStore';
+import { deleteProjectWithAssets } from '@/features/assets/projectAssets';
 
 export interface DeleteProjectDialogProps {
   project: Project | null;
@@ -29,7 +29,7 @@ export function DeleteProjectDialog({ project, onClose, onDeleted }: DeleteProje
           <Button
             variant="danger"
             onClick={async () => {
-              await useProjectStore.getState().remove(project.id);
+              await deleteProjectWithAssets(project.id);
               toast({ title: PROJECT_TOAST_TEXT.deleted, body: project.name });
               onClose();
               onDeleted?.();

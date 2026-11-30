@@ -11,6 +11,9 @@ import { Menu, type MenuEntry } from '@/components/ui/Menu';
 import { cn } from '@/lib/cn';
 import type { Project } from '@/lib/schemas/project';
 import { toast } from '@/stores/toastStore';
+import { useAssetStore } from '@/features/assets/assetStore';
+import { duplicateProjectWithAssets } from '@/features/assets/projectAssets';
+import { fileUrl } from '@/lib/files/fileClient';
 import { monogram, relativeTime } from './projectQuery';
 import { useProjectStore } from './projectStore';
 
@@ -25,6 +28,31 @@ export function PlatformBadge({ project }: { project: Project }) {
       <Icon size={12} aria-hidden />
       {focus?.label}
     </span>
+  );
+}
+
+/** The project's cover image, or its monogram when it has none (or the image is gone). */
+function ProjectCover({ project, className }: { project: Project; className: string }) {
+  const cover = useAssetStore((s) =>
+    project.coverAssetId ? s.assets.find((a) => a.id === project.coverAssetId) : undefined,
+  );
+  if (cover?.file && cover.kind === 'image') {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- user files from /api/files; no optimizer
+      <img
+        src={fileUrl(cover.file.key)}
+        alt=""
+        className={cn('bg-surface-sunken object-cover', className)}
+      />
+    );
+  }
+  return (
+    <div
+      aria-hidden
+      className={cn('flex items-center justify-center bg-surface-sunken text-fg-faint', className)}
+    >
+      {monogram(project.name)}
+    </div>
   );
 }
 
@@ -54,7 +82,7 @@ function Tags({ tags }: { tags: string[] }) {
 
 function useProjectMenu(project: Project, onRequestDelete: (p: Project) => void): MenuEntry[] {
   const router = useRouter();
-  const { duplicate, update } = useProjectStore.getState();
+  const { update } = useProjectStore.getState();
   return [
     {
       kind: 'item',
@@ -67,7 +95,7 @@ function useProjectMenu(project: Project, onRequestDelete: (p: Project) => void)
       id: 'duplicate',
       label: text.duplicate,
       onSelect: async () => {
-        const copy = await duplicate(project.id, text.duplicateName(project.name));
+        const copy = await duplicateProjectWithAssets(project.id, text.duplicateName(project.name));
         toast({ title: PROJECT_TOAST_TEXT.duplicated, body: copy.name, tone: 'success' });
       },
     },
@@ -98,6 +126,9 @@ export interface ProjectCardProps {
 /** One project in the Projects grid (card) or list (row). */
 export function ProjectCard({ project, view, onRequestDelete }: ProjectCardProps) {
   const entries = useProjectMenu(project, onRequestDelete);
+  const assetCount = useAssetStore(
+    (s) => s.assets.filter((a) => a.projectId === project.id).length,
+  );
   const edited = text.edited(relativeTime(project.updatedAt));
 
   const editLink = (
@@ -130,12 +161,10 @@ export function ProjectCard({ project, view, onRequestDelete }: ProjectCardProps
         data-project={project.id}
         className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 rounded-tile border border-line bg-surface px-3 py-2.5 md:grid-cols-[auto_minmax(0,1.4fr)_minmax(0,1fr)_auto]"
       >
-        <div
-          aria-hidden
-          className="flex size-10 items-center justify-center rounded-control bg-surface-sunken font-display text-sm font-semibold text-fg-faint"
-        >
-          {monogram(project.name)}
-        </div>
+        <ProjectCover
+          project={project}
+          className="size-10 rounded-control font-display text-sm font-semibold"
+        />
         <div className="flex min-w-0 flex-col">
           <h3 className="flex items-center gap-2 truncate font-display text-sm font-semibold text-fg">
             {project.name}
@@ -163,15 +192,14 @@ export function ProjectCard({ project, view, onRequestDelete }: ProjectCardProps
       data-project={project.id}
       className="flex flex-col rounded-panel border border-line bg-surface transition-colors duration-fast hover:border-line-strong"
     >
-      <div
-        className={cn(
-          'relative flex aspect-[16/9] items-center justify-center rounded-t-panel bg-surface-sunken',
-          project.archived && 'opacity-60',
-        )}
-      >
-        <span aria-hidden className="font-display text-4xl font-semibold text-fg-faint">
-          {monogram(project.name)}
-        </span>
+      <div className="relative">
+        <ProjectCover
+          project={project}
+          className={cn(
+            'aspect-[16/9] w-full rounded-t-panel font-display text-4xl font-semibold',
+            project.archived && 'opacity-60',
+          )}
+        />
         <div className="absolute top-2.5 left-2.5 flex gap-1.5">
           <GameTypeChip project={project} />
           {archived}
@@ -195,7 +223,7 @@ export function ProjectCard({ project, view, onRequestDelete }: ProjectCardProps
         </div>
         <div className="mt-auto flex items-center justify-between gap-2 border-t border-line pt-3">
           <p className="flex flex-col text-xs">
-            <span className="text-fg-muted">{text.noAssets}</span>
+            <span className="text-fg-muted">{text.assetCount(assetCount)}</span>
             <span className="text-fg-faint">{edited}</span>
           </p>
           {editLink}

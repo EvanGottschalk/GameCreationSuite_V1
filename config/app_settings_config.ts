@@ -11,6 +11,7 @@
 // The import attribute lets Node (Playwright loads config files directly) read JSON as ESM.
 import packageJson from '../package.json' with { type: 'json' };
 import type { AccentIntensity, Density } from './theme_config';
+import { ASSETS_STORAGE_KEY, FILE_STORAGE_DIR, SELECTION_STORAGE_KEY } from './assets_config';
 import { WORKSPACE_STORAGE_KEY } from './panel_config';
 import { ACTIVE_PROJECT_STORAGE_KEY, PROJECTS_STORAGE_KEY } from './projects_config';
 import { UI_STORAGE_KEY } from './theme_config';
@@ -41,8 +42,13 @@ export { SETTINGS_SECTION_PARAM } from './routes_config';
 export const STORAGE_AREAS = [
   {
     id: 'projects',
-    label: 'Projects',
-    keys: [PROJECTS_STORAGE_KEY, ACTIVE_PROJECT_STORAGE_KEY],
+    label: 'Projects and assets',
+    keys: [
+      PROJECTS_STORAGE_KEY,
+      ACTIVE_PROJECT_STORAGE_KEY,
+      ASSETS_STORAGE_KEY,
+      SELECTION_STORAGE_KEY,
+    ],
   },
   { id: 'layouts', label: 'Workspace layouts', keys: [WORKSPACE_STORAGE_KEY] },
   { id: 'settings', label: 'App settings', keys: [UI_STORAGE_KEY, APP_SETTINGS_STORAGE_KEY] },
@@ -149,8 +155,8 @@ export const APP_SETTINGS_TEXT = {
       layouts: (n: number) => (n === 1 ? '1 saved layout' : `${n} saved layouts`),
       settings: () => 'Appearance and model choices',
     } satisfies Record<StorageAreaId, (n: number) => string>,
-    filesNote:
-      'Uploaded and generated files (images and videos) will be stored separately and don’t count here.',
+    filesLabel: 'Uploaded files',
+    filesHelp: `Images and videos are saved on the server (in ${FILE_STORAGE_DIR} during development), not in the browser, so they don’t count toward the limit above.`,
     resetHeading: 'Reset',
     resetLayouts: 'Reset workspace layouts',
     resetLayoutsHelp: 'Deletes your saved layouts and goes back to the built-in default.',

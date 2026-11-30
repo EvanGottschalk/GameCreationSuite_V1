@@ -47,9 +47,12 @@ export const newProjectSchema = projectSchema.pick({
 });
 export type NewProject = z.infer<typeof newProjectSchema>;
 
-/** Fields Project Settings can change. */
+/** Fields Project Settings (and the Inspector's "Use as project cover") can change. */
 export type ProjectPatch = Partial<
-  Pick<Project, 'name' | 'description' | 'tags' | 'platformFocus' | 'settings' | 'archived'>
+  Pick<
+    Project,
+    'name' | 'description' | 'tags' | 'platformFocus' | 'settings' | 'archived' | 'coverAssetId'
+  >
 >;
 
 export function defaultProjectSettings(): ProjectSettings {

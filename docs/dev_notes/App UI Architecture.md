@@ -1,7 +1,7 @@
 # App UI Architecture
 
 **Last updated:** 2026-11-29
-**Status:** **Shell implemented (Phase 1):** NavRail, the three section routes, the theme switcher, and the base primitives. **Workspace panels and layout presets implemented (Phase 2)** with placeholder panel content. **Projects, Create Project, Project Settings, and the Workspace project switcher implemented (Phase 3).** **App Settings implemented (Phase 4).** Real panel content is *planned*. This maps how every section, menu, and panel connects, based on `Plans/1 - Initial Development Plan.md`. Update it as the UI is built.
+**Status:** **Shell implemented (Phase 1):** NavRail, the three section routes, the theme switcher, and the base primitives. **Workspace panels and layout presets implemented (Phase 2)** with placeholder panel content. **Projects, Create Project, Project Settings, and the Workspace project switcher implemented (Phase 3).** **App Settings implemented (Phase 4).** **Reference Board, Asset Library, Preview, Inspector, Category Guide, and the Generation panel's reference summary implemented (Phase 5).** Generation (prompt/model/Generate) and Device Preview content are *planned*. This maps how every section, menu, and panel connects, based on `Plans/1 - Initial Development Plan.md`. Update it as the UI is built.
 
 ---
 
@@ -32,7 +32,8 @@
 
 ### Placeholder behavior (until later phases)
 - **Workspace** panels show placeholders: their icon, what they will do, and the phase that builds them.
-- **Project cards** show a monogram instead of a cover image and "No assets yet" until assets exist (Phase 5).
+- **Project cards** ✅ show the cover image chosen in the Inspector (else a monogram) and the asset count ("No assets yet" when empty).
+- **Generation panel** shows only the ticked references until Phase 6; **Device Preview** is a placeholder until Phase 7.
 - **Settings → AI providers** only reports whether each key is set on the server. The key is first checked with the provider when generation arrives (Phase 6). Anthropic is listed as Coming soon (Phase 6b).
 
 ## 2. Navigation Map
@@ -98,7 +99,14 @@ NavRail
 
 ## 3. Workspace Panels
 
-Panels are registered in `panelRegistry`, and their metadata is in `config/panel_config.ts`. Any panel can be resized, docked as a tab, split, floated, or closed. The Window menu reopens closed panels; a reopened panel docks on the right edge. ✅ All seven panel types exist as placeholders (Phase 2). Their content is built in the phases listed in each placeholder.
+Panels are registered in `panelRegistry`, and their metadata is in `config/panel_config.ts`. Any panel can be resized, docked as a tab, split, floated, or closed. The Window menu reopens closed panels; a reopened panel docks on the right edge. ✅ All seven panel types exist (Phase 2). ✅ Phase 5 built Reference Board, Asset Library, Preview, Inspector, and Category Guide, and the Generation panel's reference summary. Panels get the open project from `WorkspaceProjectContext`.
+
+**Built in Phase 5:**
+- **Reference Board:** toolbar (Add note · Upload · All/Notes/Images/Videos); drag files onto the board to upload; cards with a checkbox (tick = use in the next generation, violet), thumbnail, name, category, and a ⋯ menu (Edit details · Remove from board · Delete…); footer "1 note, 2 images selected" · Select all (visible) · Clear. Clicking a card opens it in Preview and Inspector.
+- **Asset Library:** search + Type / Category / Purpose / Source / Tag selects; grid with "on board" and "ticked" badges; count and Clear filters.
+- **Preview:** the open image, video (controls, loop), or note.
+- **Inspector:** name, note text, description (added to prompts), purpose, category, tags, "Use in the next generation", "Show on the Reference Board", "Use as project cover" (images), Delete asset…, details (type, source, size, dimensions, length, added), "Made from" lineage links.
+- **Category Guide:** each category's summary and AI description (expandable), Built-in/Custom/Edited pills, asset counts, "Edit categories" → Project Settings → Categories.
 
 **Dock look ✅:** groups are rounded panels (radius `panel`) separated by a small gap on the app background. The visible tab of the focused group uses the violet selection tile (`accent-soft`), like the NavRail; other visible tabs use `surface-raised`. Sashes light up violet on hover, and drop targets are violet-tinted. Floating panels get a raised border and shadow.
 
@@ -164,6 +172,7 @@ Panels never call each other directly. All connections go through the shared sto
 
 ## 7. Change Log
 
+- 2026-11-29: Phase 5 built: Reference Board, Asset Library, Preview, Inspector, Category Guide, the Generation panel's reference summary, Add note and Delete asset dialogs, project covers and asset counts on cards, and `?tab=` links into Project Settings.
 - 2026-11-29: Phase 4 built: App Settings with Appearance (theme, accent strength, density, preview), Workspace (default layout, rename/delete saved layouts), AI providers (key status, default models), Storage (usage, resets), and About. "Manage layouts…" added to the Layout menu. Tabs scroll sideways on narrow screens.
 - 2026-11-29: Phase 3 built: Projects grid/list with toolbar and card menus, Create Project modal, Project Settings (tabs + save bar), Workspace project switcher, Project Settings button, and empty/not-found states.
 - 2026-11-29: Phase 2 built: dockview Workspace, seven placeholder panels, the Layout and Window menus in the Workspace header, user presets, the "modified" marker, the tab right-click menu, and the empty-dock state.

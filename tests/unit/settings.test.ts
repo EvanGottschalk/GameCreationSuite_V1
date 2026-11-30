@@ -6,6 +6,7 @@ import {
   APP_SETTINGS_TEXT,
   STORAGE_AREAS,
 } from '@config/app_settings_config';
+import { ASSETS_STORAGE_KEY, SELECTION_STORAGE_KEY } from '@config/assets_config';
 import { OUTPUT_TYPES } from '@config/generation_config';
 import { WORKSPACE_STORAGE_KEY, FACTORY_DEFAULT_PRESET_ID } from '@config/panel_config';
 import { ACTIVE_PROJECT_STORAGE_KEY, PROJECTS_STORAGE_KEY } from '@config/projects_config';
@@ -183,6 +184,8 @@ describe('storage usage', () => {
       WORKSPACE_STORAGE_KEY,
       UI_STORAGE_KEY,
       APP_SETTINGS_STORAGE_KEY,
+      ASSETS_STORAGE_KEY,
+      SELECTION_STORAGE_KEY,
     ].forEach((key) => expect(keys).toContain(key));
   });
 

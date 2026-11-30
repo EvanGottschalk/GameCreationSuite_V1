@@ -2,6 +2,7 @@
 
 import { ArrowLeft, FileQuestion } from 'lucide-react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   COMING_SOON_LABEL,
@@ -15,7 +16,7 @@ import {
   PROJECT_SETTINGS_TEXT,
   PROJECT_TOAST_TEXT,
 } from '@config/projects_config';
-import { projectRoutes, ROUTES } from '@config/routes_config';
+import { PROJECT_SETTINGS_TAB_PARAM, projectRoutes, ROUTES } from '@config/routes_config';
 import { EmptyState } from '@/components/shell/EmptyState';
 import { SectionHeader } from '@/components/shell/SectionHeader';
 import { Button, buttonClasses } from '@/components/ui/Button';
@@ -59,7 +60,12 @@ function Note({ children }: { children: ReactNode }) {
 
 function SettingsForm({ project }: { project: Project }) {
   const [draft, setDraft] = useState<Draft>(() => toDraft(project));
-  const [tab, setTab] = useState<TabId>('general');
+  const requestedTab = useSearchParams().get(PROJECT_SETTINGS_TAB_PARAM);
+  const [tab, setTab] = useState<TabId>(() =>
+    TAB_ITEMS.some((t) => t.id === requestedTab && !t.disabled)
+      ? (requestedTab as TabId)
+      : 'general',
+  );
   const [saving, setSaving] = useState(false);
   const [nameError, setNameError] = useState<string>();
 

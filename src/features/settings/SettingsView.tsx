@@ -11,6 +11,7 @@ import {
 } from '@config/app_settings_config';
 import { SectionHeader } from '@/components/shell/SectionHeader';
 import { Tabs } from '@/components/ui/Tabs';
+import { useAssetStore } from '@/features/assets/assetStore';
 import { useProjectStore } from '@/features/projects/projectStore';
 import { useLayoutStore } from '@/features/workspace/layoutStore';
 import { useAppSettingsStore } from '@/stores/appSettingsStore';
@@ -49,6 +50,7 @@ export function SettingsView() {
     if (!useLayoutStore.getState().hydrated) void useLayoutStore.persist.rehydrate();
     if (!useAppSettingsStore.getState().hydrated) void useAppSettingsStore.persist.rehydrate();
     void useProjectStore.getState().load();
+    void useAssetStore.getState().load();
   }, []);
 
   const select = (id: string) => {

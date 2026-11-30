@@ -22,7 +22,8 @@ export function PanelPlaceholder({ id, params }: PanelPlaceholderProps) {
           <p className="text-sm text-fg">{GENERATION_MODE_TEXT[params?.mode ?? 'game']}</p>
         )}
         <p className="text-xs text-fg-faint">
-          {WORKSPACE_TEXT.placeholderNote}. {meta.arrives}.
+          {WORKSPACE_TEXT.placeholderNote}
+          {meta.arrives && `. ${meta.arrives}.`}
         </p>
       </div>
     </div>

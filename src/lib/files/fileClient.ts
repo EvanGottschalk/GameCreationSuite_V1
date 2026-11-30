@@ -1,0 +1,78 @@
+import {
+  FILES_ROUTE,
+  MEDIA_PROBE_TIMEOUT_MS,
+  UPLOAD_ERRORS,
+  UPLOAD_FIELDS,
+  UPLOAD_ROUTE,
+} from '@config/assets_config';
+import type { FileRef } from '@/lib/schemas/asset';
+
+/** URL the browser loads a stored file from. */
+export function fileUrl(key: string): string {
+  return `${FILES_ROUTE}/${key}`;
+}
+
+/** Uploads one file for a project. Throws an Error whose message is safe to show. */
+export async function uploadFile(projectId: string, file: File): Promise<FileRef> {
+  const form = new FormData();
+  form.set(UPLOAD_FIELDS.file, file);
+  form.set(UPLOAD_FIELDS.projectId, projectId);
+  let res: Response;
+  try {
+    res = await fetch(UPLOAD_ROUTE, { method: 'POST', body: form });
+  } catch {
+    throw new Error(UPLOAD_ERRORS.network);
+  }
+  const body = (await res.json().catch(() => ({}))) as Partial<FileRef> & { error?: string };
+  if (!res.ok || !body.key) throw new Error(body.error ?? UPLOAD_ERRORS.writeFailed);
+  return { key: body.key, mimeType: body.mimeType!, size: body.size! };
+}
+
+/** Deletes a stored file. Failures are ignored: an orphaned file is harmless. */
+export async function deleteFile(key: string): Promise<void> {
+  await fetch(fileUrl(key), { method: 'DELETE' }).catch(() => undefined);
+}
+
+export interface MediaInfo {
+  width?: number;
+  height?: number;
+  durationMs?: number;
+}
+
+/**
+ * Reads an image's size or a video's size and length in the browser. Resolves to `{}` if the file
+ * can't be decoded within MEDIA_PROBE_TIMEOUT_MS (the upload still goes ahead).
+ */
+export function probeMedia(file: File): Promise<MediaInfo> {
+  const url = URL.createObjectURL(file);
+  return new Promise<MediaInfo>((resolve) => {
+    const done = (info: MediaInfo) => {
+      clearTimeout(timer);
+      URL.revokeObjectURL(url);
+      resolve(info);
+    };
+    const timer = setTimeout(() => done({}), MEDIA_PROBE_TIMEOUT_MS);
+    if (file.type.startsWith('image/')) {
+      const img = new Image();
+      img.onload = () => done({ width: img.naturalWidth, height: img.naturalHeight });
+      img.onerror = () => done({});
+      img.src = url;
+    } else if (file.type.startsWith('video/')) {
+      const video = document.createElement('video');
+      video.preload = 'metadata';
+      video.muted = true;
+      video.onloadedmetadata = () =>
+        done({
+          width: video.videoWidth || undefined,
+          height: video.videoHeight || undefined,
+          durationMs: Number.isFinite(video.duration)
+            ? Math.round(video.duration * 1000)
+            : undefined,
+        });
+      video.onerror = () => done({});
+      video.src = url;
+    } else {
+      done({});
+    }
+  });
+}

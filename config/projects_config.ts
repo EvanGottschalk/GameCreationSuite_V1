@@ -61,7 +61,7 @@ export const PROJECTS_TEXT = {
   unarchive: 'Restore from archive',
   delete: 'Delete…',
   archivedBadge: 'Archived',
-  noAssets: 'No assets yet',
+  assetCount: (n: number) => (n === 0 ? 'No assets yet' : n === 1 ? '1 asset' : `${n} assets`),
   noDescription: 'No description',
   tagsLabel: 'Tags',
   edited: (when: string) => `Edited ${when}`,
@@ -71,7 +71,7 @@ export const PROJECTS_TEXT = {
 
 export const DELETE_PROJECT_TEXT = {
   title: (name: string) => `Delete “${name}”?`,
-  body: 'This removes the project and its settings. You can’t undo this.',
+  body: 'This removes the project, its settings, and all of its assets and files. You can’t undo this.',
   confirm: 'Delete project',
   cancel: 'Keep project',
 };

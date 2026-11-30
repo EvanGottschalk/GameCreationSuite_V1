@@ -29,7 +29,7 @@ export interface PanelMeta {
   title: string; // Tab title and Window menu label
   icon: PanelIconKey;
   purpose: string; // One line shown in the placeholder body
-  arrives: string; // When the real panel is built
+  arrives?: string; // Placeholder panels only: when the real panel is built
   minWidth: number; // px
   minHeight: number; // px
 }
@@ -39,7 +39,6 @@ export const PANELS: Record<PanelId, PanelMeta> = {
     title: 'Reference Board',
     icon: 'referenceBoard',
     purpose: 'Notes, images, and videos to guide generation. Tick the ones to use.',
-    arrives: 'Arrives in Phase 5',
     minWidth: 220,
     minHeight: 160,
   },
@@ -47,7 +46,6 @@ export const PANELS: Record<PanelId, PanelMeta> = {
     title: 'Generation',
     icon: 'generation',
     purpose: 'Describe what to make, pick a category and model, then generate.',
-    arrives: 'Arrives in Phase 6',
     minWidth: 280,
     minHeight: 200,
   },
@@ -55,7 +53,6 @@ export const PANELS: Record<PanelId, PanelMeta> = {
     title: 'Asset Library',
     icon: 'assetLibrary',
     purpose: 'Every asset in the project, filterable by category, tag, and type.',
-    arrives: 'Arrives in Phase 5',
     minWidth: 220,
     minHeight: 160,
   },
@@ -63,7 +60,6 @@ export const PANELS: Record<PanelId, PanelMeta> = {
     title: 'Preview',
     icon: 'preview',
     purpose: 'A large view of the selected or newly generated asset.',
-    arrives: 'Arrives in Phase 5',
     minWidth: 240,
     minHeight: 160,
   },
@@ -71,7 +67,6 @@ export const PANELS: Record<PanelId, PanelMeta> = {
     title: 'Inspector',
     icon: 'inspector',
     purpose: 'Details, tags, and history of the selected asset.',
-    arrives: 'Arrives in Phase 5',
     minWidth: 200,
     minHeight: 140,
   },
@@ -79,7 +74,6 @@ export const PANELS: Record<PanelId, PanelMeta> = {
     title: 'Category Guide',
     icon: 'categoryGuide',
     purpose: 'How the AI reads each category. Edit the descriptions per project.',
-    arrives: 'Arrives in Phase 5',
     minWidth: 200,
     minHeight: 140,
   },

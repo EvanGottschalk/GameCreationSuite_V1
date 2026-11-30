@@ -1,9 +1,9 @@
 # App Software Architecture
 
 **Last updated:** 2026-11-29
-**Status:** **Phases 0–4 implemented** (scaffold; app shell, theming, navigation, UI primitives; Workspace docking panels and layout presets; Projects, Project Settings, and the Workspace project switcher; App Settings). Everything else is *planned*. This document describes the target architecture from `Plans/1 - Initial Development Plan.md`. Update it as each phase is built, and mark sections **Implemented** once they are.
+**Status:** **Phases 0–5 implemented** (scaffold; app shell, theming, navigation, UI primitives; Workspace docking panels and layout presets; Projects, Project Settings, and the Workspace project switcher; App Settings; assets, uploads, Reference Board, Asset Library, Preview, Inspector, Category Guide). Everything else is *planned*. This document describes the target architecture from `Plans/1 - Initial Development Plan.md`. Update it as each phase is built, and mark sections **Implemented** once they are.
 
-## 0. Current Implementation (Phases 0–4)
+## 0. Current Implementation (Phases 0–5)
 
 | Item | Detail |
 |---|---|
@@ -14,7 +14,7 @@
 | Lint / format | ESLint 10 flat config (`eslint.config.mjs`: next core-web-vitals + next typescript + prettier), Prettier (`.prettierrc.json`) |
 | Tests | Vitest 5 (`vitest.config.ts`, `tests/unit/`), Playwright (`playwright.config.ts`, `tests/e2e/`, Chromium; starts and stops the dev server itself) |
 | Path aliases | `@/*` → `src/*`, `@config/*` → `config/*` (in `tsconfig.json` and `vitest.config.ts`) |
-| Config files in use | `config/site_metadata.ts` (layout metadata), `config/theme_config.ts` (color tokens per mode, radii, motion, storage key, `data-theme`/`data-nav` attributes), `config/routes_config.ts` (routes, nav items), `config/ui_config.ts` (shell sizes, all UI strings), `config/panel_config.ts` (panel types, built-in presets, dock sizes/theme, Workspace text, layout storage key), `config/projects_config.ts` (project storage keys, limits, sorts, all Projects / Create Project / Project Settings / Workspace-project text), `config/game_platform_config.ts` (game types with availability, Platform Focus options and their defaults), `config/asset_categories_config.ts` (built-in categories with AI descriptions, limits), `config/app_settings_config.ts` (Settings sections, storage areas and budget, app version, all Settings text), `config/providers_config.ts` (providers with their env key names, the fal.ai model catalog, default models, status route), `config/generation_config.ts` (output types with availability; Phase 6 adds prompt templates), `config/dev_config.ts` (dev port, e2e settings, Next dev indicator position) |
+| Config files in use | `config/site_metadata.ts` (layout metadata), `config/theme_config.ts` (color tokens per mode, radii, motion, storage key, `data-theme`/`data-nav` attributes), `config/routes_config.ts` (routes, nav items), `config/ui_config.ts` (shell sizes, all UI strings), `config/panel_config.ts` (panel types, built-in presets, dock sizes/theme, Workspace text, layout storage key), `config/projects_config.ts` (project storage keys, limits, sorts, all Projects / Create Project / Project Settings / Workspace-project text), `config/game_platform_config.ts` (game types with availability, Platform Focus options and their defaults), `config/asset_categories_config.ts` (built-in categories with AI descriptions, limits), `config/app_settings_config.ts` (Settings sections, storage areas and budget, app version, all Settings text), `config/providers_config.ts` (providers with their env key names, the fal.ai model catalog, default models, status route), `config/generation_config.ts` (output types with availability; Phase 6 adds prompt templates), `config/assets_config.ts` (asset storage keys, kinds/purposes/sources, limits, upload rules, file routes and headers, file storage folder, all panel text), `config/dev_config.ts` (dev port, e2e settings, Next dev indicator position) |
 | State | Zustand: `src/stores/uiStore.ts` (Appearance: theme preference, accent intensity, density; plus nav collapsed; persisted to localStorage key `gcs-ui`, `skipHydration` + rehydrate in `UiSync`; unknown stored values fall back to defaults), `src/stores/appSettingsStore.ts` (default model per output type; key `gcs-app-settings`, validated with zod on load), `src/stores/toastStore.ts`, `src/features/workspace/layoutStore.ts` (current layout, active/default preset, user presets; localStorage key `gcs-workspace`, versioned) |
 | Docking | `dockview-react` 8.x (Workspace panels) |
 | Validation | `zod` 4.x (`src/lib/schemas/`; shared with the server API in Phase 9) |
@@ -55,7 +55,7 @@
 - `Workspace.tsx` picks the project from `?project=` or `activeProjectId` (and writes the id into the URL). With no project it shows `WorkspaceEmpty` ("No project open" / "Project not found") instead of the dock. `ProjectSwitcher.tsx` sits next to the title in the header (`SectionHeader` `leading` slot). The page wraps the Workspace in `<Suspense>` because it reads search params.
 
 ### Projects (Phase 3) — `src/features/projects/`
-- **Model** (`src/lib/schemas/project.ts`, zod): `id, name, description, tags[], coverAssetId (null until Phase 5), gameType ('2d'|'3d'), platformFocus ('mobile_first'|'web_first'), settings { defaultCategoryId, categoryOverrides {builtInId → text}, customCategories [{id,label,summary,aiDescription}], modelOverrides {} }, archived, createdAt, updatedAt`. `normalizeTags` lowercases, trims, de-duplicates, and caps tags.
+- **Model** (`src/lib/schemas/project.ts`, zod): `id, name, description, tags[], coverAssetId (an image asset, set from the Inspector; null = monogram), gameType ('2d'|'3d'), platformFocus ('mobile_first'|'web_first'), settings { defaultCategoryId, categoryOverrides {builtInId → text}, customCategories [{id,label,summary,aiDescription}], modelOverrides {} }, archived, createdAt, updatedAt`. `normalizeTags` lowercases, trims, de-duplicates, and caps tags.
 - **Repository**: `create / update / duplicate / remove / list / get`, all async. Writes validate with zod. On read, invalid entries are skipped and counted, but written back untouched so nothing is lost. `createLocalProjectRepository(storage, now, newId)` takes injectable storage/clock/id for tests.
 - **Store** (`projectStore.ts`): repository first, then cache, so the UI never shows unsaved data. `load()` is idempotent and also rehydrates `activeProjectId`. `setProjectRepository()` swaps the backend (Phase 9).
 - **UI**: `ProjectsView` (toolbar + grid/list), `ProjectCard` (card/row, ⋯ menu), `CreateProjectDialog`, `DeleteProjectDialog`, `settings/ProjectSettingsView` (tabbed draft form with a save bar), `settings/CategoriesSection`. Helpers: `projectQuery.ts` (`queryProjects`, `relativeTime`, `monogram`), `categories.ts` (`resolveCategories` applies overrides and appends custom categories; `categoryLabelTaken`; `removeCustomCategory` resets the default if needed).
@@ -72,6 +72,14 @@
 - **UI:** `SettingsView` (tabs synced to `?section=`, written only when the user switches tabs), `AppearanceSection`, `WorkspaceSection` (reuses `PresetDialogs`, whose `dock` prop is now optional), `ProvidersSection`, `StorageSection`, `AboutSection`, `SettingRow` (`SettingRow`, `SettingGroup`, `Pill`).
 - **Primitives added/changed:** `SegmentedControl` (radio group with arrow keys; `ThemeSwitcher` now uses it). `Tabs` scroll sideways when they don't fit and keep the selected tab in view.
 - `APP_VERSION` is read from `package.json` with an import attribute (`with { type: 'json' }`) because Playwright loads config files in plain Node.
+
+### Assets (Phase 5) — `src/features/assets/`, `src/lib/files/`, `src/lib/server/`
+- **Model** (`src/lib/schemas/asset.ts`, zod): `id, projectId, name, description (added to prompts), purpose ('game'|'promo'), categoryId|null, promoType|null (Phase 6b), tags[], kind ('text'|'image'|'video'|'animation'), text (notes), file {key, mimeType, size, width?, height?, durationMs?} (media), source ('uploaded'|'generated'), lineage {inputAssetIds[], model?, prompt?, jobId?}|null, onReferenceBoard, createdAt, updatedAt`. A refine requires text for notes and a file for everything else.
+- **Records:** `AssetRepository` (`list / create / createMany / update / remove(ids)`, async) + `localAssetRepository` (localStorage key `gcs-assets`, versioned; unreadable entries kept, like projects). `assetStore.ts` caches **all** assets (single user) and does `addNote`, `uploadFiles`, `update`, `remove` (also clears ticks, a cover pointing at it, and files no remaining asset uses), `removeProjectAssets`, `copyProjectAssets` (lineage remapped). `projectAssets.ts` wraps project duplicate/delete so assets follow; the Projects UI calls these.
+- **Selection:** `selectionStore.ts` (localStorage `gcs-selection`): per project, the ticked asset ids (`selected`) and the asset open in Preview/Inspector (`focused`). Panels share it and never talk to each other.
+- **Files:** `StorageService` interface (`put / get(range) / size / remove`), `diskStorageService` (writes `<root>/<key>` with `wx` so keys are never overwritten; refuses paths outside the root), `getStorageService()` (root `FILE_STORAGE_DIR`; `turbopackIgnore` keeps Turbopack from tracing the whole project). Keys are `<projectId>/<uuid>.<ext>`, made only on the server (`fileKeys.ts`) and checked with `isValidFileKey` on every request. `uploads.ts` `handleUpload(form, storage)` checks the field, project id, MIME type (`UPLOAD_RULES`), and size; it's pure apart from storage and unit-tested. `range.ts` parses single `Range` headers. Client side: `fileClient.ts` (`uploadFile`, `deleteFile`, `fileUrl`, `probeMedia` reads size/length in the browser with a timeout).
+- **Panels** (read the open project from `WorkspaceProjectContext`, provided around the dock): `ReferenceBoardPanel` (add note, upload/drag-drop, kind filter, checkbox cards, selection summary, Select all/Clear), `AssetLibraryPanel` (search + type/category/purpose/source/tag filters), `PreviewPanel`, `InspectorPanel` (text fields save on blur; selects, tags, and checkboxes save at once; cover; delete; details; lineage), `CategoryGuidePanel`, and `workspace/panels/GenerationPanel` (ticked references; Phase 6 adds the rest). Helpers: `assetQuery.ts` (filters, counts, `unusedFileKeys`, `copyInputs`), `hooks.ts`, `AssetThumb`, `PanelShell`, `AddNoteDialog`, `DeleteAssetDialog`, `useUploader`.
+- **Primitives:** `InlineSelect`, `Pill` (moved to `components/ui`), `Checkbox` `hideLabel`, `SegmentedControl` `size`.
 
 ---
 
@@ -234,7 +242,8 @@ interface GenerationProvider {
 | `/api/projects/:id` | GET, PATCH, DELETE | Read/update/delete a project (incl. project settings) |
 | `/api/assets` | GET, POST | List (by project/filters)/create assets |
 | `/api/assets/:id` | GET, PATCH, DELETE | Asset CRUD |
-| `/api/uploads` | POST | Get a signed upload URL / upload a file |
+| `/api/uploads` ✅ | POST | Upload a file (multipart `file` + `projectId`) → `{ key, mimeType, size }`. Phase 9: signed direct uploads to R2 |
+| `/api/files/<key>` ✅ | GET, DELETE | Stream a stored file (single byte ranges, `nosniff`, immutable cache) / delete it |
 | `/api/generate` | POST | Create a generation job |
 | `/api/jobs/:id` | GET (+SSE) | Job status |
 | `/api/presets` | GET, POST, PATCH, DELETE | Layout presets |
@@ -247,7 +256,7 @@ interface GenerationProvider {
 ## 10. Security
 
 - Provider API keys are kept server-side only (`.env`). They are never sent to the client.
-- Uploads are checked for type and size (limits in config).
+- Uploads are checked for type and size (limits in config). ✅ Phase 5: an allowlist of image/video types (no SVG), server-made file keys validated on every request, a second path check in the disk storage, `X-Content-Type-Options: nosniff` on served files. There's no authentication yet (single user, local development); it's needed before deploying.
 - Generation endpoints are rate-limited and cost-capped.
 - Zod validation on all API input.
 
@@ -262,6 +271,7 @@ interface GenerationProvider {
 
 ## 12. Change Log
 
+- 2026-11-29: **Phase 5 implemented**: asset model (zod), `AssetRepository` + localStorage implementation, `assetStore`, `selectionStore`, `StorageService` with a disk implementation, `POST /api/uploads` and `GET/DELETE /api/files/<key>` (byte ranges), real Reference Board / Asset Library / Preview / Inspector / Category Guide panels, the Generation panel's reference summary, project covers and asset counts, project duplicate/delete carrying assets and files, `config/assets_config.ts`, unit tests (repository, queries, selection, file keys, ranges, uploads, disk storage) and e2e tests (board → Generation, library + Inspector + cover, shared files on duplicate/delete, upload rules and ranges).
 - 2026-11-29: **Phase 4 implemented**: App Settings (`src/features/settings/`) with Appearance (accent intensity via `data-accent`, density via `data-density` and Tailwind `--spacing`), Workspace (default layout, rename/delete), AI providers (`GET /api/providers/status`, fal.ai model catalog, default models via `appSettingsStore` + `resolveModel`), Storage (usage meter, reset layouts/settings), and About. New config files `app_settings_config`, `providers_config`, `generation_config`; `SegmentedControl` primitive; "Manage layouts…" in the Layout menu; unit tests (theme blocks, stores, models, provider status, storage) and e2e tests (appearance, section links, layouts, providers). Removed `SECTION_TEXT.settings`.
 - 2026-11-28: Initial planned architecture written (no code yet).
 - 2026-11-29: **Phase 3 implemented**: project model (zod), `ProjectRepository` + localStorage implementation, project store, Projects grid/list with search/sort/archive/duplicate/delete, Create Project (Game Type, required Platform Focus, tags), Project Settings (General, Categories, Generation, Platforms; Export Coming soon), Workspace project switcher and empty/not-found states, new config files (`projects_config`, `game_platform_config`, `asset_categories_config`), unit tests (repository, query, categories, tags) and e2e tests (create, list actions, settings persistence, workspace switching). Removed `COMING_SOON_TOAST` and `src/app/projects/ProjectsEmpty.tsx`.

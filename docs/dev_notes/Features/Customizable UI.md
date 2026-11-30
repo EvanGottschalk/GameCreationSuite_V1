@@ -1,6 +1,6 @@
 # Feature: Customizable UI
 
-**Status:** In progress. Phase 1 (shell, nav, themes, primitives) and Phase 2 (docking panels, layout presets) done 2026-11-29. Phase 3 (Projects, Project Settings, Workspace project switcher) done 2026-11-29. Phase 4 (App Settings: theme, accent strength, density, layout management) built 2026-11-29.
+**Status:** In progress. Phase 1 (shell, nav, themes, primitives) and Phase 2 (docking panels, layout presets) done 2026-11-29. Phase 3 (Projects, Project Settings, Workspace project switcher) done 2026-11-29. Phase 4 (App Settings: theme, accent strength, density, layout management) done 2026-11-29. Phase 5 filled in the Reference Board, Asset Library, Preview, Inspector, and Category Guide panels (2026-11-29).
 **Source:** `App Initial Description.md` item 1
 
 ## Summary

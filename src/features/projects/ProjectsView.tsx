@@ -15,6 +15,7 @@ import { SectionHeader } from '@/components/shell/SectionHeader';
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { IconButton } from '@/components/ui/IconButton';
+import { useAssetStore } from '@/features/assets/assetStore';
 import { cn } from '@/lib/cn';
 import type { Project } from '@/lib/schemas/project';
 import { CreateProjectDialog } from './CreateProjectDialog';
@@ -44,6 +45,7 @@ export function ProjectsView() {
 
   useEffect(() => {
     void useProjectStore.getState().load();
+    void useAssetStore.getState().load();
   }, []);
 
   const visible = useMemo(

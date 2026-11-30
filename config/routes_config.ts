@@ -14,8 +14,14 @@ export const PROJECT_QUERY_PARAM = 'project';
 // Links that depend on a project. Used by src/features/projects/* and the Workspace header.
 export const projectRoutes = {
   workspace: (id: string) => `${ROUTES.workspace}?${PROJECT_QUERY_PARAM}=${encodeURIComponent(id)}`,
-  settings: (id: string) => `${ROUTES.projects}/${encodeURIComponent(id)}/settings`,
+  /** `tab` opens a Project Settings tab directly (e.g. 'categories' from the Category Guide). */
+  settings: (id: string, tab?: string) =>
+    `${ROUTES.projects}/${encodeURIComponent(id)}/settings` +
+    (tab ? `?${PROJECT_SETTINGS_TAB_PARAM}=${encodeURIComponent(tab)}` : ''),
 };
+
+// Query parameter that picks the Project Settings tab.
+export const PROJECT_SETTINGS_TAB_PARAM = 'tab';
 
 // Query parameter that opens a section of /settings (ids: SETTINGS_SECTION_IDS in
 // config/app_settings_config.ts).
