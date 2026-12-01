@@ -1,7 +1,11 @@
 'use client';
 
 import { useEffect, useId, useState } from 'react';
-import { APP_SETTINGS_TEXT, STORAGE_STATUS_ROUTE, STORAGE_WARNING_RATIO } from '@config/app_settings_config';
+import {
+  APP_SETTINGS_TEXT,
+  STORAGE_STATUS_ROUTE,
+  STORAGE_WARNING_RATIO,
+} from '@config/app_settings_config';
 import { USAGE_LABELS } from '@config/data_config';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';

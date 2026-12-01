@@ -15,8 +15,7 @@ export interface UploadTicket extends SignedUpload {
 }
 
 export type UploadTicketResponse =
-  | { status: 201; body: UploadTicket }
-  | { status: 400 | 413 | 415 | 500; body: { error: string } };
+  { status: 201; body: UploadTicket } | { status: 400 | 413 | 415 | 500; body: { error: string } };
 
 const MB = 1024 * 1024;
 

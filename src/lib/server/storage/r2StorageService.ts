@@ -66,7 +66,12 @@ export function createR2StorageService(settings: R2Settings): StorageService {
     throw new Error(`R2 ${what} failed: ${res.status} ${detail.slice(0, 200)}`);
   }
 
-  async function presign(url: string, method: string, ttl: number, headers: Record<string, string>) {
+  async function presign(
+    url: string,
+    method: string,
+    ttl: number,
+    headers: Record<string, string>,
+  ) {
     const signed = await client.sign(`${url}?X-Amz-Expires=${ttl}`, {
       method,
       headers,

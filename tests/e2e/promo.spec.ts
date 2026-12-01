@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route } from './fixtures';
 import { ASSET_TOAST_TEXT, INSPECTOR_TEXT, REFERENCE_BOARD_TEXT } from '../../config/assets_config';
+import { E2E_BULK_UPLOAD_TIMEOUT_MS } from '../../config/dev_config';
 import { GENERATION_PANEL_TEXT, GENERATION_TOAST_TEXT } from '../../config/generation_config';
 import {
   AD_COMPOSER_TEXT,
@@ -106,7 +107,9 @@ test('a Character and a Setting make a 9:16 image ad, composed with Claude’s t
     { name: 'Courier.png', mimeType: 'image/png', buffer: PNG },
     { name: 'Flooded city.png', mimeType: 'image/png', buffer: PNG },
   ]);
-  await expect(page.getByText(ASSET_TOAST_TEXT.uploaded(2)).first()).toBeVisible();
+  await expect(page.getByText(ASSET_TOAST_TEXT.uploaded(2)).first()).toBeVisible({
+    timeout: E2E_BULK_UPLOAD_TIMEOUT_MS,
+  });
   for (const name of ['Courier', 'Flooded city']) {
     await board.getByRole('checkbox', { name: REFERENCE_BOARD_TEXT.select(name) }).check();
   }

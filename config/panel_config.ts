@@ -189,7 +189,7 @@ export const TAB_CONTEXT_MENU: BuiltInContextMenuItem[] = [
 ];
 
 // ─── Persistence ───────────────────────────────────────────────────────────────
-// localStorage key for the current layout and user presets. Moves to the database in Phase 9.
+// Saved-state name for the current layout and user presets (in the database since Phase 9).
 export const WORKSPACE_STORAGE_KEY = 'gcs-workspace';
 // Bump when the stored shape changes; older stored data is then discarded.
 export const WORKSPACE_STORAGE_VERSION = 1;

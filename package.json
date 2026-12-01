@@ -8,8 +8,7 @@
   },
   "scripts": {
     "postinstall": "prisma generate",
-    "db:local": "prisma dev --name gcs --port 51213 --db-port 51214 --shadow-db-port 51215 --detach",
-    "db:local:stop": "prisma dev stop gcs",
+    "db:local": "prisma dev --name gcs --port 45421 --db-port 45422 --shadow-db-port 45423",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "vercel-build": "prisma generate && prisma migrate deploy && npm run build",

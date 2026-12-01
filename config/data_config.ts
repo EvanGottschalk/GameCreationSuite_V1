@@ -36,6 +36,10 @@ export const duplicateProjectRoute = (id: string) => `${projectRoute(id)}/duplic
 // accepts a few at a time.
 export const DB_POOL_MAX = 5;
 
+// Saving requests up to this size are sent with `keepalive`, so they still reach the server when
+// the user leaves the page right after a change (browsers cap keepalive bodies at 64 KB in total).
+export const KEEPALIVE_MAX_BYTES = 48 * 1024;
+
 // ─── Synced UI state ────────────────────────────────────────────────────────
 // Stores saved as one document each in the database, so they're the same in every browser.
 // Appearance (theme, accent, density) and the last-open project stay per browser: appearance is

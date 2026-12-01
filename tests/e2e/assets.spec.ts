@@ -84,6 +84,8 @@ test('library filters, inspector edits, and the project cover', async ({ page })
   await inspector.getByLabel(INSPECTOR_TEXT.tagsLabel).fill('vehicle');
   await inspector.getByLabel(INSPECTOR_TEXT.tagsLabel).press('Enter');
   await inspector.getByRole('button', { name: INSPECTOR_TEXT.cover }).click();
+  // The button flips once the server has saved the cover.
+  await expect(inspector.getByRole('button', { name: INSPECTOR_TEXT.removeCover })).toBeVisible();
   await expect(panel(page, 'preview').getByRole('img', { name: 'Hover-bike' })).toBeVisible();
 
   // The Projects page shows the cover and the count.

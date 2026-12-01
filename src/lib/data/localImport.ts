@@ -1,4 +1,9 @@
-import { IMPORT_ROUTE, IMPORT_TEXT, LOCAL_IMPORT_MARK_KEY, SYNCED_DOCUMENTS } from '@config/data_config';
+import {
+  IMPORT_ROUTE,
+  IMPORT_TEXT,
+  LOCAL_IMPORT_MARK_KEY,
+  SYNCED_DOCUMENTS,
+} from '@config/data_config';
 import { createLocalAssetRepository } from '@/lib/repositories/localAssetRepository';
 import { createLocalProjectRepository } from '@/lib/repositories/localProjectRepository';
 import { toast } from '@/stores/toastStore';
@@ -43,7 +48,10 @@ async function importOnce(): Promise<void> {
     localStorage.setItem(LOCAL_IMPORT_MARK_KEY, new Date().toISOString());
     toast({
       title: IMPORT_TEXT.doneTitle(result.projects, result.assets),
-      body: [IMPORT_TEXT.doneBody, result.filesMissing ? IMPORT_TEXT.filesMissing(result.filesMissing) : '']
+      body: [
+        IMPORT_TEXT.doneBody,
+        result.filesMissing ? IMPORT_TEXT.filesMissing(result.filesMissing) : '',
+      ]
         .filter(Boolean)
         .join(' '),
       tone: result.filesMissing ? 'danger' : 'success',

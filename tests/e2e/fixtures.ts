@@ -15,6 +15,15 @@ export const test = base.extend<{ ownerId: string }>({
     await context.addCookies([{ name: TEST_OWNER_COOKIE, value: ownerId, url: E2E_BASE_URL }]);
     await provide(context);
   },
+  // Playwright's standalone `request` (not the page's) sends the same owner cookie.
+  request: async ({ playwright, ownerId }, provide) => {
+    const request = await playwright.request.newContext({
+      baseURL: E2E_BASE_URL,
+      extraHTTPHeaders: { cookie: `${TEST_OWNER_COOKIE}=${ownerId}` },
+    });
+    await provide(request);
+    await request.dispose();
+  },
 });
 
 export { expect } from '@playwright/test';

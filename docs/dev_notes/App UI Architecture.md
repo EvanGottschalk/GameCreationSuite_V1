@@ -91,8 +91,11 @@ NavRail
                             │   Anthropic Coming soon) · Check again · Default model per output type
                             │   (Image, Video loop; Sprite sheet + Skeletal animation Coming soon) ·
                             │   Use recommended models
-                            ├─ Storage: space used in this browser (meter of ~5 MB) per area (Projects,
-                            │   Workspace layouts, App settings) · Reset workspace layouts… · Reset app settings…
+                            ├─ Storage (Phase 9): Saved in the database (projects + archived, assets,
+                            │   saved layouts, panel state size, files and where they're kept: R2 or
+                            │   this computer) · Usage in the last 24 hours (meters for generations,
+                            │   Claude requests, uploads against daily limits) · Reset workspace
+                            │   layouts… · Reset app settings…
                             └─ About: version, mode, where data lives, built with
 ```
 
@@ -174,6 +177,8 @@ Panels never call each other directly. All connections go through the shared sto
 **Games made with the suite** are fully responsive on both desktop and mobile. Each game has separate mobile and desktop UI profiles, which you can view in the Device Preview panel. See `App Software Architecture.md` §8b.
 
 ## 7. Change Log
+
+- 2026-12-01: Phase 9: data is saved in the database, so every browser shows the same projects, layouts, and settings (appearance stays per browser). The first visit from a browser with older data shows a "Moved N projects…" toast. Settings → Storage shows what's saved, where files are kept, and today's usage against the limits. New `/unlock` page (no nav rail) asks for the site password when `APP_PASSWORD` is set.
 
 - 2026-11-30: Cloudflare Workers AI added as a second provider: a card in Settings → AI providers, model pickers grouped by provider, and a per-provider "isn't connected" message in the Generation panel.
 - 2026-11-30: Phase 6 built: the Generation panel (thread, composer, prompt preview, result actions), the Inspector's Consistency and expanded Made from sections, and Project Settings → Generation model choices.

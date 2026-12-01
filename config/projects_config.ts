@@ -2,7 +2,7 @@
 // and Project Settings. Used by src/features/projects/* and src/lib/repositories/*.
 
 // ─── Storage ───────────────────────────────────────────────────────────────────
-// localStorage key for the project list (until the database arrives in Phase 9).
+// localStorage key that held the project list in Phases 3–8 (read once to move it to the database).
 export const PROJECTS_STORAGE_KEY = 'gcs-projects';
 // Bump when the stored shape changes. Stored data from other versions is ignored.
 export const PROJECTS_STORAGE_VERSION = 1;

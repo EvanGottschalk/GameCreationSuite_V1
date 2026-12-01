@@ -8,7 +8,7 @@ import {
   E2E_WORKERS,
 } from './config/dev_config';
 
-// Starts the e2e database, empties and migrates it, then starts the dev server (one process tree).
+// Starts the e2e database, applies migrations, then starts the dev server (one process tree).
 const serverCommand = [
   'node scripts/e2e-server.mjs',
   E2E_DB.name,

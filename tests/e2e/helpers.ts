@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { ASSET_TOAST_TEXT, REFERENCE_BOARD_TEXT } from '../../config/assets_config';
+import { E2E_BULK_UPLOAD_TIMEOUT_MS } from '../../config/dev_config';
 import { PLATFORM_FOCUSES } from '../../config/game_platform_config';
 import { BUILT_IN_PRESETS, WORKSPACE_TEXT } from '../../config/panel_config';
 import { CREATE_PROJECT_TEXT, PROJECTS_TEXT } from '../../config/projects_config';
@@ -40,7 +41,9 @@ export async function uploadPng(page: Page, name: string) {
   await page
     .getByLabel(board.uploadLabel)
     .setInputFiles({ name, mimeType: 'image/png', buffer: PNG });
-  await expect(page.getByText(ASSET_TOAST_TEXT.uploaded(1)).first()).toBeVisible();
+  await expect(page.getByText(ASSET_TOAST_TEXT.uploaded(1)).first()).toBeVisible({
+    timeout: E2E_BULK_UPLOAD_TIMEOUT_MS,
+  });
 }
 
 export const focusLabel = (id: 'mobile_first' | 'web_first') =>

@@ -2,11 +2,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-  ASSETS_STORAGE_KEY,
-  UPLOAD_RULES,
-  selectionSummary,
-} from '@config/assets_config';
+import { ASSETS_STORAGE_KEY, UPLOAD_RULES, selectionSummary } from '@config/assets_config';
 import {
   copyInputs,
   countByKind,
@@ -321,7 +317,9 @@ describe('local upload tokens', () => {
     expect(checkUploadToken(token, `p1/${UUID}.jpg`, 'image/png', now, secret)).toBeNull();
     expect(checkUploadToken(token, key, 'image/jpeg', now, secret)).toBeNull();
     const [expires, , signature] = token.split('.');
-    expect(checkUploadToken(`${expires}.999.${signature}`, key, 'image/png', now, secret)).toBeNull();
+    expect(
+      checkUploadToken(`${expires}.999.${signature}`, key, 'image/png', now, secret),
+    ).toBeNull();
     expect(checkUploadToken(token, key, 'image/png', now + 24 * 3600_000, secret)).toBeNull();
     expect(checkUploadToken(token, key, 'image/png', now, Buffer.from('other'))).toBeNull();
   });

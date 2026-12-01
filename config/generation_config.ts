@@ -73,7 +73,7 @@ export const JOB_QUERY = {
 } as const;
 export const JOB_RESPONSE_HEADERS = { 'Cache-Control': 'no-store' };
 
-// The Generation panel's thread and form, per project (localStorage until Phase 9).
+// The Generation panel's thread and form, per project (saved in the database since Phase 9).
 export const GENERATION_STORAGE_KEY = 'gcs-generations';
 export const GENERATION_STORAGE_VERSION = 1;
 

@@ -31,7 +31,7 @@ interface DevicePreviewState {
   set: (projectId: string, patch: Partial<PreviewChoices>) => void;
 }
 
-/** Per-project Device Preview choices (localStorage until Phase 9). */
+/** Per-project Device Preview choices (saved in the database, so every browser shows the same). */
 export const useDevicePreviewStore = create<DevicePreviewState>()(
   persist(
     (set) => ({

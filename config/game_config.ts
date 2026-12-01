@@ -23,7 +23,8 @@ export const playRoute = (projectId: string) => `${ROUTES.play}/${encodeURICompo
 export const playManifestRoute = (projectId: string) => `${playRoute(projectId)}/manifest.json`;
 export const playManifestApiRoute = (projectId: string) =>
   `/api/play/${encodeURIComponent(projectId)}/manifest`;
-// Manifests are kept on disk in development (gitignored); Phase 9 moves them to the database.
+// Where manifests were kept on disk before Phase 9 (now the GameManifest table). Unused; kept so
+// old folders are recognizable.
 export const MANIFEST_STORAGE_DIR = '.local-storage/manifests';
 export const MANIFEST_VERSION = 1;
 export const MANIFEST_RESPONSE_HEADERS = { 'Cache-Control': 'no-store' };
@@ -211,7 +212,7 @@ export const NOTCH_GAP = 10;
 // The desktop window's title bar dots.
 export const WINDOW_DOT_COLORS = ['#ff5f57', '#febc2e', '#28c840'];
 
-// Per-project preview choices (localStorage until Phase 9).
+// Per-project preview choices (saved in the database, config/data_config.ts SYNCED_DOCUMENTS).
 export const DEVICE_PREVIEW_STORAGE_KEY = 'gcs-device-preview';
 
 export const DEVICE_PREVIEW_TEXT = {

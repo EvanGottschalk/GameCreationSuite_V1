@@ -477,7 +477,7 @@ export const AD_EXPORT_TYPES = [
 ] as const;
 export type AdExportTypeId = (typeof AD_EXPORT_TYPES)[number]['id'];
 
-// The composer's fields, per project (localStorage until Phase 9).
+// The composer's fields, per project (saved in the database since Phase 9).
 export const AD_COMPOSER_STORAGE_KEY = 'gcs-ad-composer';
 
 export const AD_COMPOSER_TEXT = {

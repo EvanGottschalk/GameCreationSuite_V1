@@ -24,8 +24,7 @@ export interface ImportResult {
 }
 
 export type ImportAnswer =
-  | { status: 200; body: ImportResult }
-  | { status: 400 | 409; body: { error: string } };
+  { status: 200; body: ImportResult } | { status: 400 | 409; body: { error: string } };
 
 export interface ImportDeps {
   db: PrismaClient;

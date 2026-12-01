@@ -190,7 +190,7 @@ export const APP_SETTINGS_TEXT = {
       string
     >,
     dataLabel: 'Data',
-    dataValue: 'Saved in this browser',
+    dataValue: 'Saved in the database (appearance in this browser)',
     builtWithLabel: 'Built with',
   },
 };

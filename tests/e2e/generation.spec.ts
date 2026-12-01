@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route } from './fixtures';
 import { ASSET_TOAST_TEXT, INSPECTOR_TEXT, REFERENCE_BOARD_TEXT } from '../../config/assets_config';
+import { E2E_BULK_UPLOAD_TIMEOUT_MS } from '../../config/dev_config';
 import {
   GENERATION_ERRORS,
   GENERATION_PANEL_TEXT,
@@ -92,7 +93,9 @@ test('3 of 10 notes and 3 of 10 images make an Item whose lineage lists the 6 in
       buffer: PNG,
     })),
   );
-  await expect(page.getByText(ASSET_TOAST_TEXT.uploaded(10)).first()).toBeVisible();
+  await expect(page.getByText(ASSET_TOAST_TEXT.uploaded(10)).first()).toBeVisible({
+    timeout: E2E_BULK_UPLOAD_TIMEOUT_MS,
+  });
 
   const picks = ['Note 2', 'ref-4', 'Note 5', 'ref-7', 'Note 9', 'ref-1'];
   for (const name of picks) {

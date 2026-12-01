@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { ASSET_TOAST_TEXT } from '@config/assets_config';
+import { ASSET_TOAST_TEXT, UPLOAD_CONCURRENCY } from '@config/assets_config';
 import { uploadKindFor } from '@/lib/files/fileKeys';
 import { deleteFile, probeMedia, uploadFile } from '@/lib/files/fileClient';
 import type { AssetRepository } from '@/lib/repositories/AssetRepository';
@@ -63,6 +63,36 @@ export function setAssetRepository(next: AssetRepository) {
 let loading: Promise<void> | null = null;
 
 /**
+ * Runs `task` on every item with at most `limit` running at once. Returns one promise per item,
+ * in order; each settles on its own (a failure doesn't stop the others).
+ */
+function inBatches<T, R>(items: T[], limit: number, task: (item: T) => Promise<R>): Promise<R>[] {
+  let free = limit;
+  const waiting: (() => void)[] = [];
+  const acquire = async () => {
+    if (free > 0) free -= 1;
+    else await new Promise<void>((resolve) => waiting.push(resolve));
+  };
+  // A finished task hands its place to the next waiting one, or frees it.
+  const release = () => {
+    const next = waiting.shift();
+    if (next) next();
+    else free += 1;
+  };
+  const results = items.map(async (item) => {
+    await acquire();
+    try {
+      return await task(item);
+    } finally {
+      release();
+    }
+  });
+  // Failures are read later, in order; don't report them as unhandled meanwhile.
+  results.forEach((p) => p.catch(() => undefined));
+  return results;
+}
+
+/**
  * The asset cache. Like the project store, every change goes through the repository first.
  * Files go through /api/uploads and /api/files.
  */
@@ -111,9 +141,13 @@ export const useAssetStore = create<AssetState>()((set, get) => ({
 
   uploadFiles: async (projectId, files, categoryId = null) => {
     const outcome: UploadOutcome = { uploaded: [], failed: [] };
-    for (const file of files) {
+    // Files travel to storage a few at a time; their records are then created in the order picked.
+    const transfers = inBatches(files, UPLOAD_CONCURRENCY, (file) =>
+      Promise.all([probeMedia(file), uploadFile(projectId, file)]),
+    );
+    for (const [index, file] of files.entries()) {
       try {
-        const [info, ref] = await Promise.all([probeMedia(file), uploadFile(projectId, file)]);
+        const [info, ref] = await transfers[index];
         const input: NewAsset = {
           projectId,
           name: fileDisplayName(file.name),

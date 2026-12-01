@@ -67,6 +67,9 @@ export const ASSET_LIMITS = {
 
 const MB = 1024 * 1024;
 
+// Files sent to storage at the same time when several are uploaded together.
+export const UPLOAD_CONCURRENCY = 4;
+
 // What can be uploaded. SVG is left out on purpose: it can carry scripts.
 export const UPLOAD_RULES: Record<
   'image' | 'video',

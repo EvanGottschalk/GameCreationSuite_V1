@@ -17,7 +17,7 @@ import { buildManifest } from '@/lib/game/manifest';
 import type { Asset } from '@/lib/schemas/asset';
 import type { ExportSettings, Project } from '@/lib/schemas/project';
 
-// Builds an export in the browser (asset records live here until Phase 9): fetches the game
+// Builds an export in the browser (no server time or body limits): fetches the game
 // runtime and asset files, draws the icons and splash on a canvas, zips everything, and downloads
 // it. The bundle layout itself is pure (src/lib/export/bundle.ts).
 
