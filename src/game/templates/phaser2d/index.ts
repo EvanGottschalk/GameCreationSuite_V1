@@ -45,6 +45,13 @@ export const phaser2dTemplate: GameTemplate = {
           game.scene.getScene('play')?.scene.restart(data);
         }
       },
+      snapshot() {
+        return new Promise<HTMLImageElement>((resolve, reject) =>
+          game.renderer.snapshot((image) =>
+            image instanceof HTMLImageElement ? resolve(image) : reject(new Error('snapshot')),
+          ),
+        );
+      },
       destroy() {
         game.destroy(true);
       },

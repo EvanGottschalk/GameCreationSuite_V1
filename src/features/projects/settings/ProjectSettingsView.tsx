@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
-  COMING_SOON_LABEL,
   GAME_TYPES,
   PLATFORM_DEFAULT_LABELS,
   PLATFORM_FOCUS_DEFAULTS,
@@ -34,6 +33,7 @@ import { platformFocusOptions } from '../CreateProjectDialog';
 import { useProjectStore } from '../projectStore';
 import { CategoriesSection, customCategoryErrors } from './CategoriesSection';
 import { GameProfilesSection } from './GameProfilesSection';
+import { ExportSection } from '@/features/export/ExportSection';
 
 const text = PROJECT_SETTINGS_TEXT;
 
@@ -46,8 +46,6 @@ const toDraft = ({ name, description, tags, platformFocus, settings }: Project):
 const TAB_ITEMS = (Object.keys(text.tabs) as TabId[]).map((id) => ({
   id,
   label: text.tabs[id],
-  disabled: id === 'export',
-  note: id === 'export' ? COMING_SOON_LABEL : undefined,
 }));
 
 function Section({ children }: { children: ReactNode }) {
@@ -66,9 +64,7 @@ function SettingsForm({ project }: { project: Project }) {
   const [draft, setDraft] = useState<Draft>(() => toDraft(project));
   const requestedTab = useSearchParams().get(PROJECT_SETTINGS_TAB_PARAM);
   const [tab, setTab] = useState<TabId>(() =>
-    TAB_ITEMS.some((t) => t.id === requestedTab && !t.disabled)
-      ? (requestedTab as TabId)
-      : 'general',
+    TAB_ITEMS.some((t) => t.id === requestedTab) ? (requestedTab as TabId) : 'general',
   );
   const [saving, setSaving] = useState(false);
   const [nameError, setNameError] = useState<string>();
@@ -244,7 +240,12 @@ function SettingsForm({ project }: { project: Project }) {
         </Section>
       );
     }
-    return <Note>{text.export.body}</Note>;
+    return (
+      <ExportSection
+        project={{ ...project, ...draft }}
+        onChange={(own) => setDraft({ ...draft, settings: { ...draft.settings, export: own } })}
+      />
+    );
   };
 
   return (

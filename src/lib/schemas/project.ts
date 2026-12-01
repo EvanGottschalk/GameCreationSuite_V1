@@ -8,6 +8,7 @@ import {
   PLATFORM_FOCUS_IDS,
   UI_SIZE_IDS,
 } from '@config/game_platform_config';
+import { EXPORT_LIMITS, EXPORT_TARGET_IDS, HEX_COLOR_PATTERN } from '@config/export_config';
 import { PROJECT_LIMITS } from '@config/projects_config';
 
 export const mobileProfileSchema = z.object({
@@ -21,6 +22,24 @@ export const desktopProfileSchema = z.object({
   controls: z.enum(DESKTOP_CONTROL_IDS),
   size: z.enum(UI_SIZE_IDS),
 });
+
+/**
+ * What Project Settings → Export collects. Values are only checked for shape here; the store
+ * checklist (src/lib/export/checklist.ts) explains what's wrong with them.
+ */
+export const exportSettingsSchema = z.object({
+  targets: z.array(z.enum(EXPORT_TARGET_IDS)),
+  appName: z.string().max(EXPORT_LIMITS.appNameMax * 4),
+  bundleId: z.string().max(EXPORT_LIMITS.idMax),
+  applicationId: z.string().max(EXPORT_LIMITS.idMax),
+  version: z.string().max(EXPORT_LIMITS.idMax),
+  buildNumber: z.number().int().min(0).max(EXPORT_LIMITS.buildNumberMax),
+  iconAssetId: z.string().nullable(),
+  splashAssetId: z.string().nullable(),
+  backgroundColor: z.string().regex(HEX_COLOR_PATTERN),
+  privacyPolicyUrl: z.string().max(EXPORT_LIMITS.urlMax),
+});
+export type ExportSettings = z.infer<typeof exportSettingsSchema>;
 
 export const customCategorySchema = z.object({
   id: z.string().min(1),
@@ -41,6 +60,8 @@ export const projectSettingsSchema = z.object({
   gameProfiles: z
     .object({ mobile: mobileProfileSchema.partial(), desktop: desktopProfileSchema.partial() })
     .default({ mobile: {}, desktop: {} }),
+  /** Export details (Phase 8); unset values have defaults (src/lib/export/settings.ts). */
+  export: exportSettingsSchema.partial().default({}),
 });
 export type ProjectSettings = z.infer<typeof projectSettingsSchema>;
 
@@ -85,6 +106,7 @@ export function defaultProjectSettings(): ProjectSettings {
     customCategories: [],
     modelOverrides: {},
     gameProfiles: { mobile: {}, desktop: {} },
+    export: {},
   };
 }
 

@@ -13,6 +13,8 @@ export const PROMO_TYPE_IDS = [
   'social_post',
   'store_art',
   'key_art',
+  'app_icon',
+  'splash_screen',
   'ad_copy',
 ] as const;
 export type PromoTypeId = (typeof PROMO_TYPE_IDS)[number];
@@ -75,6 +77,24 @@ export const PROMO_TYPES: PromoType[] = [
       'Key Art is the game’s signature poster image. Make it iconic and cinematic: the main character in a heroic pose against the game’s world, with depth, dramatic lighting, and a clear silhouette. Leave space for the game’s title.',
     outputs: ['image'],
     formats: ['portrait', 'wide', 'vertical', 'square'],
+  },
+  {
+    id: 'app_icon',
+    label: 'App icon',
+    summary: 'The icon on the home screen and in the stores (Project Settings → Export).',
+    aiDescription:
+      'An App Icon is a square image read at thumbnail size. Use one bold, centered subject from the game (usually the hero or a signature item) with a simple silhouette, strong contrast, and a plain or softly lit background that fills the whole square edge to edge. No borders, rounded corners, shadows outside the square, or text.',
+    outputs: ['image'],
+    formats: ['square'],
+  },
+  {
+    id: 'splash_screen',
+    label: 'Splash screen',
+    summary: 'Shown while the app opens (Project Settings → Export).',
+    aiDescription:
+      'A Splash Screen is shown for a moment while the game loads. Keep the important art in the center third (the edges are cropped on different screens), on a calm, even background that extends to every edge. No text.',
+    outputs: ['image'],
+    formats: ['square'],
   },
   {
     id: 'ad_copy',

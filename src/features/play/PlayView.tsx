@@ -6,7 +6,7 @@ import { GAME_TEXT, PLAY_CHANNEL, PLAY_PAGE_COLORS, playManifestRoute } from '@c
 import type { UiProfileId } from '@config/game_platform_config';
 import { detectProfile, needsRotation, parsePlayParams } from '@/game/playParams';
 import { loadTemplate } from '@/game/registry';
-import type { RunningGame } from '@/game/types';
+import type { PlayWindow, RunningGame } from '@/game/types';
 import { gameManifestSchema, type GameManifest } from '@/lib/game/manifest';
 
 type State =
@@ -108,11 +108,14 @@ export function PlayView({ projectId }: { projectId: string }) {
       if (cancelled) return;
       if (!template) return setState({ kind: 'unsupported' });
       revisionRef.current = state.manifest.revision;
-      gameRef.current = template.mount(host, {
+      const game = template.mount(host, {
         manifest: state.manifest,
         profile,
         onReady: ({ assets }) => setShown(assets),
       });
+      gameRef.current = game;
+      // The Device Preview captures store screenshots through this.
+      (window as PlayWindow).gcsSnapshot = () => game.snapshot();
     });
     return () => {
       cancelled = true;

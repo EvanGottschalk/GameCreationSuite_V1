@@ -1,7 +1,11 @@
 'use client';
 
-import { ExternalLink, Gamepad2, RefreshCw, RotateCcw } from 'lucide-react';
-import { useState } from 'react';
+import { Camera, ExternalLink, Gamepad2, RefreshCw, RotateCcw } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { EXPORT_TEXT, EXPORT_TOAST_TEXT } from '@config/export_config';
+import { captureStoreScreenshots } from '@/features/export/captureScreenshots';
+import { resolveExportSettings } from '@/lib/export/settings';
+import { toast } from '@/stores/toastStore';
 import {
   DESKTOP_PRESETS,
   DESKTOP_TITLEBAR,
@@ -51,6 +55,31 @@ export function DevicePreviewPanel() {
   const shown = order.filter((d) => choices.view === 'both' || choices.view === d);
   const phoneDims = phoneSize(phone, choices.landscape).outer;
 
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const [capturing, setCapturing] = useState(false);
+  const capture = async () => {
+    const frame = bodyRef.current?.querySelector<HTMLIFrameElement>('iframe[data-device="phone"]');
+    if (!frame) return;
+    setCapturing(true);
+    try {
+      const saved = await captureStoreScreenshots({
+        frame,
+        projectId: project.id,
+        landscape: choices.landscape,
+        background: resolveExportSettings(project).backgroundColor,
+      });
+      toast({ title: EXPORT_TOAST_TEXT.captured(saved.length), body: saved[0]?.name });
+    } catch (error) {
+      toast({
+        title: EXPORT_TOAST_TEXT.captureFailed,
+        body: (error as Error).message,
+        tone: 'danger',
+      });
+    } finally {
+      setCapturing(false);
+    }
+  };
+
   const toolbar = (
     <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
       <SegmentedControl
@@ -88,6 +117,14 @@ export function DevicePreviewPanel() {
         />
       )}
       <span className="ml-auto flex items-center gap-1">
+        {built && shown.includes('phone') && (
+          <IconButton
+            label={capturing ? EXPORT_TEXT.capturing : EXPORT_TEXT.capture}
+            icon={<Camera size={15} aria-hidden />}
+            disabled={capturing}
+            onClick={() => void capture()}
+          />
+        )}
         <IconButton
           label={text.reload}
           icon={<RefreshCw size={15} aria-hidden />}
@@ -119,7 +156,10 @@ export function DevicePreviewPanel() {
     );
   } else {
     body = (
-      <div className="@container flex h-full min-h-0 flex-col gap-2 p-2 @2xl:flex-row">
+      <div
+        ref={bodyRef}
+        className="@container flex h-full min-h-0 flex-col gap-2 p-2 @2xl:flex-row"
+      >
         {shown.map((device) =>
           device === 'phone' ? (
             <ScaledFrame

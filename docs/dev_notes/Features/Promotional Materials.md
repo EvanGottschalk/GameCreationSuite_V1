@@ -14,6 +14,7 @@ The Asset Generation Pipeline also makes marketing materials for each game. Beca
    - **Social Post**: an image or short video plus caption
    - **Store Listing Art**: App Store / Google Play screenshots, feature graphic, promo banner
    - **Key Art / Poster**: the game's hero image
+   - **App icon** and **Splash screen** (added in Phase 8): square images chosen in Project Settings → Export
    - **Ad Copy**: text only (headlines, taglines, captions, store description, commercial script)
 3. Pick a **Format**: 1:1, 4:5, 9:16, 16:9, or a store size. Mobile First projects default to vertical formats.
 4. Tick references on the **Reference Board**. These are usually the game's Characters and Settings, plus any text such as a pitch or feature list.

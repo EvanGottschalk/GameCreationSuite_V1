@@ -20,7 +20,14 @@ export interface MountOptions extends PlayEvents {
 export interface RunningGame {
   /** Shows a newer manifest (hot reload) without reloading the page. */
   update(manifest: GameManifest): void;
+  /** The current frame at the game's logical size (store screenshots). */
+  snapshot(): Promise<HTMLImageElement>;
   destroy(): void;
+}
+
+/** What the /play page offers its parent (the Device Preview), same origin only. */
+export interface PlayWindow {
+  gcsSnapshot?: () => Promise<HTMLImageElement>;
 }
 
 export interface GameTemplate {

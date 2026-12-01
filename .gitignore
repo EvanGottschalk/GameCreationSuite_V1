@@ -23,6 +23,9 @@ next-env.d.ts
 # local storage used in dev (uploads, generated files)
 /.local-storage/
 
+# game runtime built by scripts/build-game-runtime.mjs (before dev and build)
+/public/game-runtime/
+
 # misc
 .DS_Store
 *.pem

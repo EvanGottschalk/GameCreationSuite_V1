@@ -14,6 +14,8 @@ export default defineConfig([
     'next-env.d.ts',
     'playwright-report/**',
     'test-results/**',
+    // Built by scripts/build-game-runtime.mjs (minified, gitignored).
+    'public/game-runtime/**',
     // Style references from another project; not part of this app.
     'config/EXAMPLE - *.ts',
   ]),
