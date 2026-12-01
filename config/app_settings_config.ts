@@ -6,17 +6,13 @@
 //     the pre-paint script reads them. Options and defaults: config/theme_config.ts.
 //   Workspace (default layout, saved layouts)    → src/features/workspace/layoutStore.ts.
 //   AI providers (default model per output type)   → src/stores/appSettingsStore.ts (key below).
-// All of it is localStorage until Phase 9 moves it to the database.
+// Appearance stays in this browser's localStorage. Since Phase 9 the others are saved in the
+// database (config/data_config.ts → SYNCED_DOCUMENTS), so they're the same in every browser.
 
 // The import attribute lets Node (Playwright loads config files directly) read JSON as ESM.
 import packageJson from '../package.json' with { type: 'json' };
 import type { AccentIntensity, Density } from './theme_config';
-import { ASSETS_STORAGE_KEY, FILE_STORAGE_DIR, SELECTION_STORAGE_KEY } from './assets_config';
-import { GENERATION_STORAGE_KEY } from './generation_config';
-import { WORKSPACE_STORAGE_KEY } from './panel_config';
-import { AD_COMPOSER_STORAGE_KEY } from './promo_config';
-import { ACTIVE_PROJECT_STORAGE_KEY, PROJECTS_STORAGE_KEY } from './projects_config';
-import { UI_STORAGE_KEY } from './theme_config';
+import { FILE_STORAGE_DIR } from './assets_config';
 
 // ─── Storage ───────────────────────────────────────────────────────────────────
 export const APP_SETTINGS_STORAGE_KEY = 'gcs-app-settings';
@@ -40,34 +36,24 @@ export const WORKSPACE_SETTINGS_SECTION: SettingsSectionId = 'workspace';
 export { SETTINGS_SECTION_PARAM } from './routes_config';
 
 // ─── Storage & usage ───────────────────────────────────────────────────────────
-// Groups of localStorage keys shown in Settings → Storage. Every key the app writes belongs to one.
-export const STORAGE_AREAS = [
-  {
-    id: 'projects',
-    label: 'Projects, assets, and generations',
-    keys: [
-      PROJECTS_STORAGE_KEY,
-      ACTIVE_PROJECT_STORAGE_KEY,
-      ASSETS_STORAGE_KEY,
-      SELECTION_STORAGE_KEY,
-      GENERATION_STORAGE_KEY,
-      AD_COMPOSER_STORAGE_KEY,
-    ],
-  },
-  { id: 'layouts', label: 'Workspace layouts', keys: [WORKSPACE_STORAGE_KEY] },
-  { id: 'settings', label: 'App settings', keys: [UI_STORAGE_KEY, APP_SETTINGS_STORAGE_KEY] },
-] as const;
-export type StorageAreaId = (typeof STORAGE_AREAS)[number]['id'];
-
-// Browsers allow about 5 MB of localStorage per site. Used for the usage meter.
-export const LOCAL_STORAGE_BUDGET_BYTES = 5 * 1024 * 1024;
-// The meter turns to the warning color above this share of the budget.
+// Settings → Storage reads what's saved on the server and today's usage from this route (Phase 9).
+export const STORAGE_STATUS_ROUTE = '/api/storage';
+// A usage meter turns to the warning color above this share of its daily limit.
 export const STORAGE_WARNING_RATIO = 0.8;
-export const BYTE_UNITS = ['B', 'KB', 'MB'] as const;
+export const BYTE_UNITS = ['B', 'KB', 'MB', 'GB'] as const;
 
 // ─── About ─────────────────────────────────────────────────────────────────────
 export const APP_VERSION: string = packageJson.version;
-export const BUILT_WITH = ['Next.js', 'React', 'dockview', 'Tailwind CSS', 'fal.ai'];
+export const BUILT_WITH = [
+  'Next.js',
+  'React',
+  'dockview',
+  'Tailwind CSS',
+  'Prisma',
+  'Neon Postgres',
+  'Cloudflare R2',
+  'fal.ai',
+];
 
 // ─── Text ──────────────────────────────────────────────────────────────────────
 export const APP_SETTINGS_TEXT = {
@@ -154,16 +140,28 @@ export const APP_SETTINGS_TEXT = {
 
   storage: {
     intro:
-      'Projects, layouts, and settings are saved in this browser for now. Clearing your browser data removes them.',
-    usageLabel: 'Space used in this browser',
-    usageOf: (used: string, budget: string) => `${used} of about ${budget}`,
-    areaCount: {
-      projects: (n: number) => (n === 1 ? '1 project' : `${n} projects`),
-      layouts: (n: number) => (n === 1 ? '1 saved layout' : `${n} saved layouts`),
-      settings: () => 'Appearance and model choices',
-    } satisfies Record<StorageAreaId, (n: number) => string>,
-    filesLabel: 'Uploaded files',
-    filesHelp: `Images and videos are saved on the server (in ${FILE_STORAGE_DIR} during development), not in the browser, so they don’t count toward the limit above.`,
+      'Projects, assets, layouts, and model choices are saved in the database, so every browser shows the same. Appearance (theme, accent, density) is kept per browser.',
+    savedHeading: 'Saved',
+    projectsLabel: 'Projects',
+    projectsCount: (projects: number, archived: number) =>
+      `${projects} ${projects === 1 ? 'project' : 'projects'}` +
+      (archived ? `, ${archived} archived` : ''),
+    assetsLabel: 'Assets',
+    assetsCount: (n: number) => (n === 1 ? '1 asset' : `${n} assets`),
+    layoutsLabel: 'Saved layouts',
+    layoutsCount: (n: number) => (n === 1 ? '1 layout' : `${n} layouts`),
+    stateLabel: 'Panels, ticks, and generation threads',
+    filesLabel: 'Files',
+    filesWhere: {
+      r2: 'Images and videos are kept in Cloudflare R2.',
+      disk: `Images and videos are kept on this computer, in ${FILE_STORAGE_DIR}. Set the R2 values in .env to keep them in Cloudflare R2.`,
+    },
+    usageHeading: 'Usage in the last 24 hours',
+    usageHelp:
+      'Requests over a limit are refused before they reach a provider, so they cost nothing. The limits are in config/data_config.ts.',
+    usageOf: (used: number, limit: number) => `${used} of ${limit}`,
+    loading: 'Loading…',
+    statusFailed: 'Couldn’t read storage details from the server.',
     resetHeading: 'Reset',
     resetLayouts: 'Reset workspace layouts',
     resetLayoutsHelp: 'Deletes your saved layouts and goes back to the built-in default.',

@@ -1,3 +1,4 @@
+import { IMAGE_CROSS_ORIGIN } from '@config/assets_config';
 import { AD_FONT_VARS, AD_FONT_WEIGHTS } from '@config/promo_config';
 import { coverCrop, planAd, type AdFonts } from './adLayout';
 import type { AdLayoutId, AdThemeId } from '@config/promo_config';
@@ -23,10 +24,11 @@ export async function loadAdFonts(): Promise<AdFonts> {
   return fonts;
 }
 
-/** Loads an image from a same-origin URL (so the canvas can be exported). */
+/** Loads an image with CORS (it may redirect to R2), so the canvas can be exported. */
 export function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
+    img.crossOrigin = IMAGE_CROSS_ORIGIN;
     img.onload = () => resolve(img);
     img.onerror = () => reject(new Error(src));
     img.src = src;

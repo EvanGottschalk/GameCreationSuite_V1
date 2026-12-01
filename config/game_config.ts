@@ -93,6 +93,10 @@ export const PLAY_PAGE_COLORS = {
 };
 // The game's HUD font (a system font, so the exported game needs no font files).
 export const GAME_FONT = 'system-ui, sans-serif';
+
+// Images are requested with CORS, so the canvas stays readable (screenshot capture) when a file
+// is served from Cloudflare R2 through a redirect (Phase 9).
+export const GAME_LOADER_CROSS_ORIGIN = 'anonymous';
 // Colors used when the project has no Setting yet, and for placeholder shapes. Part of the game,
 // not the app's theme.
 export const GAME_COLORS = {

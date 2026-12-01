@@ -99,6 +99,20 @@ export type ProjectPatch = Partial<
   >
 >;
 
+/** ProjectPatch as a schema, for requests to PATCH /api/projects/<id>. Unknown fields are refused. */
+export const projectPatchSchema = projectSchema
+  .pick({
+    name: true,
+    description: true,
+    tags: true,
+    platformFocus: true,
+    settings: true,
+    archived: true,
+    coverAssetId: true,
+  })
+  .partial()
+  .strict();
+
 export function defaultProjectSettings(): ProjectSettings {
   return {
     defaultCategoryId: DEFAULT_CATEGORY_ID,

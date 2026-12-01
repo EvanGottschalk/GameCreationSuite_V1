@@ -117,6 +117,16 @@
 - **Screenshot capture** (`captureScreenshots.ts`): `RunningGame.snapshot()` (Phaser `renderer.snapshot`) is exposed by PlayView as `window.gcsSnapshot`. The Device Preview calls it on the phone iframe, letterboxes the frame into each `CAPTURE_SIZES` size (turned for landscape), uploads them, and adds Promotional Store listing art assets.
 - **UI:** `ExportSection.tsx` in Project Settings (Export tab enabled), the Device Preview's camera button.
 
+### Persistence, backend hardening, deployment (Phase 9) — `prisma/`, `src/lib/server/data/`, `src/lib/data/`, `config/data_config.ts`
+- **Database:** Postgres through Prisma 7 (`prisma/schema.prisma`, client generated to `src/generated/prisma`, gitignored, `postinstall`), with the `pg` driver adapter for both Neon and local. `src/lib/server/db.ts` `getDb()` is one client per process; without a real `DATABASE_URL` it throws `DatabaseNotConfiguredError` and routes answer 503 with how to fix it. Tables: `Project` (settings as JSON), `Asset` (file and lineage as JSON, `fileKey` copied out for "still in use?"), `GameManifest`, `UserDocument` (one JSON document per synced UI store), `UsageEvent` (rate limits). Every row has `ownerId` (`OWNER_ID`; accounts later). Rows are validated with the app's zod schemas when read; unreadable rows are skipped and counted, as before. Local DB: `npm run db:local` (`prisma dev`, PGlite, no Docker); migrations: `npm run db:migrate` / `db:deploy`.
+- **Server repositories** (`src/lib/server/data/`): `createDbProjectRepository` and `createDbAssetRepository` implement the same `ProjectRepository` / `AssetRepository` interfaces as the browser ones, scoped to an owner. Creating an asset with a file checks on the server that the key is valid and the file exists in storage, and takes the size and type from storage (the key may name another project, because duplicated projects share files). `createDocumentStore`, `createUsageGuard` (`claim(kind)` counts the last minute and 24 hours, records the request, or returns the limit message), `createDbManifestStore`, `importLocalData`. `http.ts` `handle(request, run)` gives each route its owner-scoped context and maps errors (404 not found, 400 invalid, 503 not configured or unavailable).
+- **Routes:** `/api/projects` (+ `/[id]`, `/[id]/duplicate`), `/api/assets` (one or `{ assets }`), `/api/assets/[id]` (PATCH, strict `assetPatchSchema`), `/api/assets/delete`, `/api/state/[name]` (allowlisted `SYNCED_DOCUMENTS`, ≤ 2 MB), `/api/import`, `/api/storage`, `/api/unlock`. Generation and Claude routes now run through `handle` and call `claim` right before a provider is paid (429 otherwise).
+- **Browser:** `apiProjectRepository` / `apiAssetRepository` (`src/lib/repositories/`) replace the localStorage ones in the stores. `serverStateStorage` (`src/lib/data/serverStorage.ts`) is a zustand `persist` storage on `/api/state/<name>` for the layout, app settings, generation, selection, Device Preview, and Ad Composer stores: debounced writes, flushed when the page hides, and **no writes for a store until its saved state has been read** (so defaults never overwrite the database). Appearance (`uiStore`) and the last-open project stay in localStorage. `localImport.ts` `ensureLocalImport()` runs once before any read: a browser with Phase 3–8 data and an empty database sends it to `/api/import` (ids and dates kept; disk files copied to R2), then records `gcs-imported`. The old localStorage is left untouched.
+- **Files:** `StorageService` gained `signUpload` and `signDownload`. `r2StorageService.ts` (aws4fetch, SigV4): presigned PUT with the type and exact size signed, presigned GET; `GET /api/files/<key>` redirects to it (cached a little less than the link lives). `diskStorageService` signs uploads to `PUT /api/uploads/local/<key>?token=` (HMAC of key, type, size, expiry; size enforced while streaming). `getStorageService()` picks R2 when its four values are set and `FILE_STORAGE` isn't `disk`. Uploads: `POST /api/uploads { projectId, mimeType, size }` → `{ key, url, headers }`, then the browser PUTs the file. `DELETE /api/files/<key>` refuses a file an asset still uses (409). Images drawn on canvases (Ad Composer, Phaser) load with `crossOrigin = 'anonymous'`; the bucket needs the CORS policy in `R2_CORS_RULES`.
+- **Access password** (`src/proxy.ts`, `src/lib/server/access.ts`, `/unlock`): when `APP_PASSWORD` is set, pages redirect to `/unlock` and APIs answer 401 until the browser has the `gcs-access` cookie (an HMAC of a fixed label keyed by the password, httpOnly, 30 days). Unset, the app is open (local development).
+- **Tests:** `scripts/e2e-server.mjs` starts a `prisma dev` database (`E2E_DB` ports), waits for a query, resets and migrates it, then `npm run dev`, as one process tree Playwright stops. The server runs with `FILE_STORAGE=disk` and `E2E_OWNER_COOKIE=1`; `tests/e2e/fixtures.ts` gives every test a random owner cookie, so parallel tests start empty.
+- **Deploy (Vercel):** `npm run vercel-build` = generate + `prisma migrate deploy` + build. Env: `DATABASE_URL` (Neon pooled), the R2 values, provider keys, and `APP_PASSWORD`.
+
 - **Preset mode:** the registry's `GenerationPanelView` passes `clearMode` (`api.updateParameters({ mode: undefined })`), so the Promote preset's `mode: 'promo'` is applied once.
 
 ---
@@ -228,9 +238,9 @@ Panels never talk to each other directly. They share state through these stores,
 
 ## 7. Persistence Strategy
 
-Data access goes through **repository interfaces** (`ProjectRepository`, `AssetRepository`, `LayoutPresetRepository`, `SettingsRepository`).
-- Phases 2–5: localStorage/IndexedDB implementations (fast iteration, no backend needed).
-- Phase 9: API-backed implementations (Prisma/Postgres), swapped in without UI changes.
+Data access goes through **repository interfaces** (`ProjectRepository`, `AssetRepository`).
+- Phases 2–8: localStorage implementations (fast iteration, no backend needed).
+- ✅ Phase 9: API-backed implementations in the browser and Prisma/Postgres implementations of the same interfaces on the server, swapped in without UI changes. Layout presets, app settings, and the other persisted stores use one database document per store (`UserDocument`) through a zustand storage adapter instead of separate repositories: they're whole-state documents only this UI edits, so per-row tables would add code without adding queries. Generation records for limits are the server's own `UsageEvent` rows. See §0 "Persistence".
 
 ## 8. Asset Generation Pipeline
 
@@ -278,26 +288,32 @@ interface GenerationProvider {
 
 | Route | Methods | Purpose |
 |---|---|---|
-| `/api/projects` | GET, POST | List/create projects |
-| `/api/projects/:id` | GET, PATCH, DELETE | Read/update/delete a project (incl. project settings) |
-| `/api/assets` | GET, POST | List (by project/filters)/create assets |
-| `/api/assets/:id` | GET, PATCH, DELETE | Asset CRUD |
-| `/api/uploads` ✅ | POST | Upload a file (multipart `file` + `projectId`) → `{ key, mimeType, size }`. Phase 9: signed direct uploads to R2 |
-| `/api/files/<key>` ✅ | GET, DELETE | Stream a stored file (single byte ranges, `nosniff`, immutable cache) / delete it |
+| `/api/projects` ✅ | GET, POST | List/create projects |
+| `/api/projects/:id` ✅ | GET, PATCH, DELETE | Read/update/delete a project (incl. project settings); delete cascades to assets and the manifest |
+| `/api/projects/:id/duplicate` ✅ | POST | Copy a project's record (`{ name }`); the browser copies its assets |
+| `/api/assets` ✅ | GET, POST | List all of the owner's assets / create one or `{ assets: [...] }` (files checked in storage) |
+| `/api/assets/:id` ✅ | PATCH | Update the patchable fields |
+| `/api/assets/delete` ✅ | POST | Delete records `{ ids }` |
+| `/api/state/:name` ✅ | GET, PUT, DELETE | A synced store's saved state |
+| `/api/import` ✅ | POST | Move a browser's Phase 3–8 data into an empty database |
+| `/api/storage` ✅ | GET | File storage in use, saved-state size, usage in the last 24 hours and limits |
+| `/api/unlock` ✅ | POST | Check the access password, set the cookie |
+| `/api/uploads` ✅ | POST | `{ projectId, mimeType, size }` → a signed upload link `{ key, url, headers }` (Phase 9; R2, or `/api/uploads/local/<key>` on disk) |
+| `/api/files/<key>` ✅ | GET, DELETE | R2: redirect to a signed link; disk: stream (single byte ranges, `nosniff`, immutable cache) / delete it (409 while in use) |
 | `/api/generate` ✅ | POST | Check the request, build the prompt, upload the ticked images to fal, queue the job → `{ jobId, endpointId, prompt, promptShortened, imagesSent }` |
 | `/api/generate/:jobId` ✅ | GET | Job status (`?model&endpoint&project&type`); on success the file is stored and returned as `{ status: 'succeeded', file }` |
 | `/api/copy` ✅ | POST | Ad copy (or the Ad Composer's text) from Claude → `{ text, ad?, prompt, imagesSent }` |
-| `/api/presets` | GET, POST, PATCH, DELETE | Layout presets |
-| `/api/settings` | GET, PATCH | App settings |
 | `/api/providers/status` ✅ | GET | Which provider keys are set (booleans only) |
-| `/play/:projectId` | GET | Running game build (+ `manifest.json`) for previews |
-| `/api/projects/:id/exports` | GET, POST | List/start web, iOS, or Android exports |
-| `/api/exports/:id` | GET | Export status + download URL |
+| `/play/:projectId` ✅ | GET | Running game build (+ `manifest.json`) for previews |
+
+Layout presets and app settings are saved through `/api/state/:name` rather than their own routes. Exports are built in the browser (Phase 8), so there are no export routes.
 
 ## 10. Security
 
 - Provider API keys are kept server-side only (`.env`). They are never sent to the client.
-- Uploads are checked for type and size (limits in config). ✅ Phase 5: an allowlist of image/video types (no SVG), server-made file keys validated on every request, a second path check in the disk storage, `X-Content-Type-Options: nosniff` on served files. There's no authentication yet (single user, local development); it's needed before deploying.
+- Uploads are checked for type and size (limits in config). ✅ Phase 5: an allowlist of image/video types (no SVG), server-made file keys validated on every request, a second path check in the disk storage, `X-Content-Type-Options: nosniff` on served files. ✅ Phase 9: uploads go straight to storage with links that sign the key, type, and exact size; asset creation re-checks the file in storage; files still in use can't be deleted.
+- ✅ Phase 9 access: no accounts in V1, so a deployed site is protected by `APP_PASSWORD` (proxy + httpOnly HMAC cookie). Every row is scoped by `ownerId`, ready for accounts.
+- ✅ Phase 9: generation, Claude, and upload requests are rate-limited and capped per day in the database (`USAGE_LIMITS`), so the limits hold across serverless instances; a refused request never reaches a provider.
 - Generation endpoints are rate-limited and cost-capped (Phase 9). ✅ Phase 6: the browser runs at most `GENERATION_LIMITS.activeJobsMax` jobs per project; reference keys must belong to the request's project; job ids, models, and endpoints are checked against the catalog when polling; provider files are fetched only over https from `PROVIDER_OUTPUT_HOSTS`, without redirects, and are checked for type and size like uploads.
 - Zod validation on all API input.
 
@@ -305,13 +321,17 @@ interface GenerationProvider {
 
 | Variable | Purpose |
 |---|---|
-| `DATABASE_URL` | Neon Postgres connection string (Phase 9) |
-| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | Cloudflare R2 storage (Phase 9) |
+| `DATABASE_URL` | Postgres connection string (required from Phase 9): Neon's pooled URL, or the `npm run db:local` URL |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | Cloudflare R2 storage (Phase 9). All four set → files go to R2; otherwise the local disk |
+| `FILE_STORAGE` | Optional; `disk` forces the local disk (e2e tests) |
+| `APP_PASSWORD` | Access password for a deployed site (Phase 9); empty = open |
 | `FAL_KEY` | fal.ai API key (used from Phase 6). The fal account also needs a balance; a locked account's reason is shown in the Generation thread |
 | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | Cloudflare Workers AI (optional second image provider with a free daily allowance). The account ID is the same as `R2_ACCOUNT_ID`; the token uses the "Workers AI" template |
 | `ANTHROPIC_API_KEY` | Claude API for promo ad copy (Phase 6b) and AI gameplay coding (after V1). Added to `.env.example` in Phase 6b |
 
 ## 12. Change Log
+
+- 2026-12-01: **Phase 9 implemented**: Prisma 7 + Postgres (Neon / `prisma dev`), server repositories behind the existing interfaces, API routes for projects, assets, synced UI state, import, and storage status; stores switched to the API; one-time move of browser data into the database; R2 storage with signed uploads and downloads (disk fallback with signed local uploads); manifests in the database; usage limits on generation, Claude, and uploads; access password (`src/proxy.ts`, `/unlock`); Settings → Storage rebuilt around the database; e2e tests on their own database with per-test owners. New dependencies: `prisma`, `@prisma/client`, `@prisma/adapter-pg`, `pg`, `aws4fetch`.
 
 - 2026-11-30: **Cloudflare Workers AI added as a second generation provider** (FLUX.2 [klein] 4B, FLUX.2 [dev], FLUX.1 [schnell]; images only). Providers can need several env vars; adapters are chosen per model; synchronous results are stored during submit; model pickers grouped by provider; `sharp` added for shrinking reference images. Unit tests for the Cloudflare request/response/error helpers, the adapter (with a fake fetch and real image resizing), provider selection, and immediate storage.
 - 2026-11-30: **Phase 8 implemented**: export settings and store checklist, standalone game runtime (esbuild), web (PWA) and Capacitor 9 bundles built and zipped in the browser (`fflate`), Device Preview screenshot capture, App icon and Splash screen promo types. Unit tests (`tests/unit/export.test.ts`: settings, checklist rules, screenshot sizes, bundle contents, capture fit) and e2e tests (`tests/e2e/export.spec.ts`: the Web First export served from a folder passes Chrome's installability check and runs offline; the Mobile First export is a valid Capacitor project). The exported native project was also set up for real (`cap add android` / `ios`, assets, settings patch).

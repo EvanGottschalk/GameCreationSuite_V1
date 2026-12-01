@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
+import { serverJsonStorage } from '@/lib/data/serverStorage';
 import { ASSET_LIMITS } from '@config/assets_config';
 import {
   GENERATION_ERRORS,
@@ -286,7 +287,7 @@ export const useGenerationStore = create<GenerationState>()(
     {
       name: GENERATION_STORAGE_KEY,
       version: GENERATION_STORAGE_VERSION,
-      storage: createJSONStorage(() => localStorage),
+      storage: serverJsonStorage(),
       partialize: ({ jobs, drafts }) => ({ jobs, drafts }),
       merge: (persisted, current) => {
         const stored = (persisted ?? {}) as { jobs?: unknown[]; drafts?: unknown };

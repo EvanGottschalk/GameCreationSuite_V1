@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
+import { serverJsonStorage } from '@/lib/data/serverStorage';
 import {
   AD_COMPOSER_STORAGE_KEY,
   AD_EXPORT_TYPES,
@@ -39,7 +40,7 @@ export const useAdComposerStore = create<AdComposerState>()(
     }),
     {
       name: AD_COMPOSER_STORAGE_KEY,
-      storage: createJSONStorage(() => localStorage),
+      storage: serverJsonStorage(),
       partialize: ({ drafts }) => ({ drafts }),
       merge: (persisted, current) => {
         const stored = (persisted ?? {}) as { drafts?: unknown };

@@ -6,3 +6,5 @@ test-results
 docs
 CLAUDE.md
 config/EXAMPLE - *.ts
+src/generated
+prisma/migrations

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures';
 import { unzipSync } from 'fflate';
 import { ASSET_LIBRARY_TEXT, INSPECTOR_TEXT } from '../../config/assets_config';
 import { BUNDLE_FILES, CAPACITOR, EXPORT_TEXT } from '../../config/export_config';

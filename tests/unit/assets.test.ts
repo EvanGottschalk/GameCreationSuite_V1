@@ -4,7 +4,6 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   ASSETS_STORAGE_KEY,
-  UPLOAD_FIELDS,
   UPLOAD_RULES,
   selectionSummary,
 } from '@config/assets_config';
@@ -31,7 +30,8 @@ import { fileDisplayName, noteName, type Asset, type NewAsset } from '@/lib/sche
 import { parseRange } from '@/lib/server/range';
 import { createDiskStorageService } from '@/lib/server/storage/diskStorageService';
 import type { StorageService } from '@/lib/server/storage/StorageService';
-import { handleUpload } from '@/lib/server/uploads';
+import { checkUploadToken, makeUploadToken } from '@/lib/server/storage/uploadToken';
+import { handleUploadRequest } from '@/lib/server/uploads';
 
 const UUID = '123e4567-e89b-42d3-a456-426614174000';
 
@@ -263,46 +263,67 @@ describe('parseRange', () => {
 });
 
 describe('uploads', () => {
-  const stored: string[] = [];
+  const signed: { key: string; mimeType: string; size: number }[] = [];
   const fakeStorage: StorageService = {
-    put: async (key, body) => {
-      stored.push(key);
-      const bytes = await new Response(body).arrayBuffer();
-      return { size: bytes.byteLength };
-    },
+    put: async () => ({ size: 0 }),
     get: async () => null,
     size: async () => null,
     remove: async () => undefined,
+    signUpload: async (key, mimeType, size) => {
+      signed.push({ key, mimeType, size });
+      return { url: `https://bucket.example/${key}?sig`, headers: { 'Content-Type': mimeType } };
+    },
+    signDownload: async () => null,
   };
-  const form = (file: File | null, projectId = 'p1') => {
-    const f = new FormData();
-    if (file) f.set(UPLOAD_FIELDS.file, file);
-    f.set(UPLOAD_FIELDS.projectId, projectId);
-    return f;
-  };
-
-  it('stores allowed files under a fresh key', async () => {
-    const res = await handleUpload(
-      form(new File([new Uint8Array(8)], 'hero.png', { type: 'image/png' })),
-      fakeStorage,
-      () => UUID,
-    );
-    expect(res).toEqual({
-      status: 201,
-      body: { key: `p1/${UUID}.png`, mimeType: 'image/png', size: 8 },
-    });
-    expect(stored).toContain(`p1/${UUID}.png`);
+  const request = (mimeType: string, size: number, projectId = 'p1') => ({
+    projectId,
+    mimeType,
+    size,
   });
 
-  it('rejects missing files, bad projects, wrong types, and oversized files', async () => {
-    const png = new File([new Uint8Array(4)], 'a.png', { type: 'image/png' });
-    expect((await handleUpload(form(null), fakeStorage)).status).toBe(400);
-    expect((await handleUpload(form(png, '../etc'), fakeStorage)).status).toBe(400);
-    const svg = new File(['<svg/>'], 'a.svg', { type: 'image/svg+xml' });
-    expect((await handleUpload(form(svg), fakeStorage)).status).toBe(415);
-    const huge = new File([new Uint8Array(1)], 'big.png', { type: 'image/png' });
-    Object.defineProperty(huge, 'size', { value: UPLOAD_RULES.image.maxBytes + 1 });
-    expect((await handleUpload(form(huge), fakeStorage)).status).toBe(413);
+  it('signs an upload for allowed files under a fresh key', async () => {
+    const res = await handleUploadRequest(request('image/png', 8), fakeStorage, () => UUID);
+    expect(res).toEqual({
+      status: 201,
+      body: {
+        key: `p1/${UUID}.png`,
+        url: `https://bucket.example/p1/${UUID}.png?sig`,
+        headers: { 'Content-Type': 'image/png' },
+      },
+    });
+    expect(signed).toContainEqual({ key: `p1/${UUID}.png`, mimeType: 'image/png', size: 8 });
+  });
+
+  it('rejects empty requests, bad projects, wrong types, and oversized files', async () => {
+    expect((await handleUploadRequest(null, fakeStorage)).status).toBe(400);
+    expect((await handleUploadRequest(request('image/png', 0), fakeStorage)).status).toBe(400);
+    expect((await handleUploadRequest(request('image/png', 4, '../etc'), fakeStorage)).status).toBe(
+      400,
+    );
+    expect((await handleUploadRequest(request('image/svg+xml', 4), fakeStorage)).status).toBe(415);
+    const huge = request('image/png', UPLOAD_RULES.image.maxBytes + 1);
+    expect((await handleUploadRequest(huge, fakeStorage)).status).toBe(413);
+  });
+});
+
+describe('local upload tokens', () => {
+  const key = `p1/${UUID}.png`;
+  const secret = Buffer.from('test-secret');
+  const now = Date.UTC(2026, 10, 30);
+
+  it('accepts the exact key, type, and size it was made for', () => {
+    const token = makeUploadToken(key, 'image/png', 42, now, secret);
+    expect(checkUploadToken(token, key, 'image/png', now, secret)).toBe(42);
+  });
+
+  it('refuses another key or type, a forged size, and expired tokens', () => {
+    const token = makeUploadToken(key, 'image/png', 42, now, secret);
+    expect(checkUploadToken(token, `p1/${UUID}.jpg`, 'image/png', now, secret)).toBeNull();
+    expect(checkUploadToken(token, key, 'image/jpeg', now, secret)).toBeNull();
+    const [expires, , signature] = token.split('.');
+    expect(checkUploadToken(`${expires}.999.${signature}`, key, 'image/png', now, secret)).toBeNull();
+    expect(checkUploadToken(token, key, 'image/png', now + 24 * 3600_000, secret)).toBeNull();
+    expect(checkUploadToken(token, key, 'image/png', now, Buffer.from('other'))).toBeNull();
   });
 });
 

@@ -1,6 +1,7 @@
 import type { SerializedDockview } from 'dockview-react';
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
+import { serverJsonStorage } from '@/lib/data/serverStorage';
 import {
   BUILT_IN_PRESETS,
   FACTORY_DEFAULT_PRESET_ID,
@@ -151,7 +152,7 @@ export const useLayoutStore = create<LayoutState>()(
     {
       name: WORKSPACE_STORAGE_KEY,
       version: WORKSPACE_STORAGE_VERSION,
-      storage: createJSONStorage(() => localStorage),
+      storage: serverJsonStorage(),
       partialize: ({
         currentLayout,
         activePresetId,

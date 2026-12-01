@@ -17,8 +17,9 @@ interface StoredProjects {
 export type KeyValueStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
 /**
- * Projects stored as one JSON document in localStorage. Each stored project is validated on read;
- * unreadable ones are skipped (and counted) rather than breaking the whole list.
+ * Projects stored as one JSON document in localStorage (Phases 3–8). Since Phase 9 the app uses
+ * the database; this reads a browser's old data once to move it in (src/lib/data/localImport.ts).
+ * Each stored project is validated on read; unreadable ones are skipped (and counted).
  */
 export function createLocalProjectRepository(
   storage: () => KeyValueStorage = () => localStorage,
@@ -129,6 +130,3 @@ export function createLocalProjectRepository(
     },
   };
 }
-
-/** The repository the app uses today. */
-export const projectRepository: ProjectRepository = createLocalProjectRepository();

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures';
 import { ASSET_LIBRARY_TEXT, INSPECTOR_TEXT } from '../../config/assets_config';
 import {
   DEVICE_PREVIEW_TEXT,

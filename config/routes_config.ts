@@ -7,10 +7,11 @@ export const ROUTES = {
   settings: '/settings',
   uiKit: '/ui-kit', // Internal component gallery for design review (not in the nav)
   play: '/play', // The running game, /play/<projectId> (Phase 7)
+  unlock: '/unlock', // Password page for deployed sites (Phase 9, config/data_config.ts)
 } as const;
 
 // Pages shown without the nav rail (the running game fills the whole window).
-export const BARE_ROUTE_PREFIXES = [`${ROUTES.play}/`];
+export const BARE_ROUTE_PREFIXES = [`${ROUTES.play}/`, ROUTES.unlock];
 
 // Query parameter that names the open project on /workspace.
 export const PROJECT_QUERY_PARAM = 'project';

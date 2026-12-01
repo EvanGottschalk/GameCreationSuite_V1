@@ -89,6 +89,23 @@ export type AssetPatch = Partial<
   >
 >;
 
+/** AssetPatch as a schema, for requests to PATCH /api/assets/<id>. Unknown fields are refused. */
+export const assetPatchSchema = assetFields
+  .pick({
+    name: true,
+    description: true,
+    purpose: true,
+    categoryId: true,
+    promoType: true,
+    tags: true,
+    text: true,
+    onReferenceBoard: true,
+    lineage: true,
+    pinnedReferenceIds: true,
+  })
+  .partial()
+  .strict();
+
 /** A note's display name: its title, else its first few words. */
 export function noteName(title: string, text: string): string {
   const trimmed = title.trim();

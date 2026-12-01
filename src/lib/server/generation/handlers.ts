@@ -26,6 +26,11 @@ export interface GenerationDeps {
   providerFor: (id: ProviderId) => GenerationProvider | null;
   storage: StorageService;
   fetchFile?: typeof fetch;
+  /**
+   * Rate limit and daily cap (Phase 9): records the request, or returns the message for the limit
+   * it would break. Called only for valid requests, right before the provider is paid.
+   */
+  claim?: (provider: ProviderId, modelId: string) => Promise<string | null>;
 }
 
 type Answer<T> = { status: number; body: T | { error: string } };
@@ -37,7 +42,7 @@ const noKey = (id: ProviderId) =>
 /** Checks the request, builds the prompt, reads the reference files, and sends the job. */
 export async function handleGenerate(
   raw: unknown,
-  { providerFor, storage }: GenerationDeps,
+  { providerFor, storage, claim }: GenerationDeps,
 ): Promise<Answer<GenerateResponse>> {
   const parsed = generateRequestSchema.safeParse(raw);
   if (!parsed.success || !isSafeId(parsed.data.projectId)) {
@@ -77,6 +82,9 @@ export async function handleGenerate(
     const bytes = await new Response(file.body).arrayBuffer();
     images.push(new Blob([bytes], { type: mimeTypeForKey(image.fileKey)! }));
   }
+
+  const limited = await claim?.(model.provider, model.id);
+  if (limited) return fail(429, limited);
 
   try {
     const { jobId, file } = await provider.submit({

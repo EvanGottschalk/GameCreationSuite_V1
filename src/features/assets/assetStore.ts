@@ -3,7 +3,7 @@ import { ASSET_TOAST_TEXT } from '@config/assets_config';
 import { uploadKindFor } from '@/lib/files/fileKeys';
 import { deleteFile, probeMedia, uploadFile } from '@/lib/files/fileClient';
 import type { AssetRepository } from '@/lib/repositories/AssetRepository';
-import { assetRepository } from '@/lib/repositories/localAssetRepository';
+import { assetRepository } from '@/lib/repositories/apiAssetRepository';
 import {
   fileDisplayName,
   noteName,
@@ -55,7 +55,7 @@ interface AssetState {
 }
 
 let repository: AssetRepository = assetRepository;
-/** Swaps the repository (tests now; the API-backed one in Phase 9). */
+/** Swaps the repository (unit tests use the localStorage one with an in-memory store). */
 export function setAssetRepository(next: AssetRepository) {
   repository = next;
 }

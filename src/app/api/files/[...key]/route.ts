@@ -1,5 +1,8 @@
+import { NextResponse } from 'next/server';
 import { FILE_CACHE_CONTROL, FILE_RESPONSE_HEADERS } from '@config/assets_config';
+import { DATA_ERRORS, DOWNLOAD_REDIRECT_CACHE_CONTROL } from '@config/data_config';
 import { isValidFileKey, mimeTypeForKey } from '@/lib/files/fileKeys';
+import { handle } from '@/lib/server/data/http';
 import { parseRange } from '@/lib/server/range';
 import { getStorageService } from '@/lib/server/storage';
 
@@ -10,11 +13,22 @@ async function keyFrom(context: Context): Promise<string | null> {
   return isValidFileKey(key) ? key : null;
 }
 
-/** GET /api/files/<key>: streams a stored file. Supports single byte ranges, so videos can seek. */
+/**
+ * GET /api/files/<key>: on R2, a redirect to a short-lived signed link (the browser downloads from
+ * R2 directly, ranges included). On the local disk, streams the file, with single byte ranges so
+ * videos can seek.
+ */
 export async function GET(request: Request, context: Context) {
   const key = await keyFrom(context);
   if (!key) return new Response(null, { status: 404 });
   const storage = getStorageService();
+  const signed = await storage.signDownload(key);
+  if (signed) {
+    return new Response(null, {
+      status: 302,
+      headers: { Location: signed, 'Cache-Control': DOWNLOAD_REDIRECT_CACHE_CONTROL },
+    });
+  }
   const size = await storage.size(key);
   if (size === null) return new Response(null, { status: 404 });
 
@@ -39,10 +53,18 @@ export async function GET(request: Request, context: Context) {
   return new Response(file.body, { status: 200, headers });
 }
 
-/** DELETE /api/files/<key>: removes a stored file (no error if it's already gone). */
-export async function DELETE(_request: Request, context: Context) {
+/**
+ * DELETE /api/files/<key>: removes a stored file (no error if it's already gone). Refused with 409
+ * while any asset still uses it.
+ */
+export async function DELETE(request: Request, context: Context) {
   const key = await keyFrom(context);
   if (!key) return new Response(null, { status: 404 });
-  await getStorageService().remove(key);
-  return new Response(null, { status: 204 });
+  return handle(request, async ({ assets, storage }) => {
+    if (await assets.isFileUsed(key)) {
+      return NextResponse.json({ error: DATA_ERRORS.fileInUse }, { status: 409 });
+    }
+    await storage.remove(key);
+    return new Response(null, { status: 204 });
+  });
 }

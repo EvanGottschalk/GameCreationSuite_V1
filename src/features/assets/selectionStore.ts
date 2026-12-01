@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
+import { serverJsonStorage } from '@/lib/data/serverStorage';
 import { SELECTION_STORAGE_KEY } from '@config/assets_config';
 
 interface SelectionState {
@@ -83,7 +84,7 @@ export const useSelectionStore = create<SelectionState>()(
     }),
     {
       name: SELECTION_STORAGE_KEY,
-      storage: createJSONStorage(() => localStorage),
+      storage: serverJsonStorage(),
       partialize: ({ selected, focused }) => ({ selected, focused }),
       skipHydration: true,
     },

@@ -2,9 +2,9 @@ import {
   FILES_ROUTE,
   MEDIA_PROBE_TIMEOUT_MS,
   UPLOAD_ERRORS,
-  UPLOAD_FIELDS,
   UPLOAD_ROUTE,
 } from '@config/assets_config';
+import { apiJson } from '@/lib/data/apiClient';
 import type { FileRef } from '@/lib/schemas/asset';
 
 /** URL the browser loads a stored file from. */
@@ -12,20 +12,24 @@ export function fileUrl(key: string): string {
   return `${FILES_ROUTE}/${key}`;
 }
 
-/** Uploads one file for a project. Throws an Error whose message is safe to show. */
+/**
+ * Uploads one file for a project: the server checks the type and size and signs a link, then the
+ * browser sends the file straight to storage (R2, or the local disk in development). Throws an
+ * Error whose message is safe to show.
+ */
 export async function uploadFile(projectId: string, file: File): Promise<FileRef> {
-  const form = new FormData();
-  form.set(UPLOAD_FIELDS.file, file);
-  form.set(UPLOAD_FIELDS.projectId, projectId);
+  const ticket = await apiJson<{ key: string; url: string; headers: Record<string, string> }>(
+    UPLOAD_ROUTE,
+    { method: 'POST', json: { projectId, mimeType: file.type, size: file.size } },
+  );
   let res: Response;
   try {
-    res = await fetch(UPLOAD_ROUTE, { method: 'POST', body: form });
+    res = await fetch(ticket.url, { method: 'PUT', headers: ticket.headers, body: file });
   } catch {
     throw new Error(UPLOAD_ERRORS.network);
   }
-  const body = (await res.json().catch(() => ({}))) as Partial<FileRef> & { error?: string };
-  if (!res.ok || !body.key) throw new Error(body.error ?? UPLOAD_ERRORS.writeFailed);
-  return { key: body.key, mimeType: body.mimeType!, size: body.size! };
+  if (!res.ok) throw new Error(UPLOAD_ERRORS.writeFailed);
+  return { key: ticket.key, mimeType: file.type, size: file.size };
 }
 
 /** Deletes a stored file. Failures are ignored: an orphaned file is harmless. */

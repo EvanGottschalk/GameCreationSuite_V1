@@ -7,6 +7,12 @@
     "node": ">=20.9.0"
   },
   "scripts": {
+    "postinstall": "prisma generate",
+    "db:local": "prisma dev --name gcs --port 51213 --db-port 51214 --shadow-db-port 51215 --detach",
+    "db:local:stop": "prisma dev stop gcs",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "vercel-build": "prisma generate && prisma migrate deploy && npm run build",
     "build:game": "node scripts/build-game-runtime.mjs",
     "predev": "npm run build:game",
     "dev": "next dev",
@@ -24,10 +30,14 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
     "@fal-ai/client": "^1.11.0",
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "aws4fetch": "^1.0.20",
     "dockview-react": "^8.11.0",
     "fflate": "^0.8.3",
     "lucide-react": "^1.83.0",
     "next": "^16.4.6",
+    "pg": "^8.23.1",
     "phaser": "^4.2.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -39,6 +49,7 @@
     "@playwright/test": "^1.65.1",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^22",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "esbuild": "^0.28.2",
@@ -46,6 +57,7 @@
     "eslint-config-next": "^16.4.6",
     "eslint-config-prettier": "^10.1.9",
     "prettier": "^3.10.1",
+    "prisma": "^7.10.1",
     "tailwindcss": "^4.3.5",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"

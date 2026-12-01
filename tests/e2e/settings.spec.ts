@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures';
 import { APP_SETTINGS_TEXT } from '../../config/app_settings_config';
 import {
   BUILT_IN_PRESETS,

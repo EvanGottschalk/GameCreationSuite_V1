@@ -10,7 +10,8 @@ interface StoredAssets {
 }
 
 /**
- * Asset records stored as one JSON document in localStorage. Like projects, each entry is
+ * Asset records stored as one JSON document in localStorage (Phases 5–8; since Phase 9 only read
+ * once, to move them into the database). Like projects, each entry is
  * validated on read; unreadable ones are skipped and counted, and written back untouched.
  */
 export function createLocalAssetRepository(
@@ -97,6 +98,3 @@ export function createLocalAssetRepository(
     },
   };
 }
-
-/** The repository the app uses today. */
-export const assetRepository: AssetRepository = createLocalAssetRepository();

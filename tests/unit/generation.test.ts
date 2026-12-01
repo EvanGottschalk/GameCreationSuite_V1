@@ -86,6 +86,8 @@ function memoryFiles(initial: Record<string, Uint8Array> = {}): StorageService &
     async remove(key) {
       files.delete(key);
     },
+    signUpload: async (key) => ({ url: `/upload/${key}`, headers: {} }),
+    signDownload: async () => null,
   };
 }
 

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures';
 import { PANELS } from '../../config/panel_config';
 import {
   CREATE_PROJECT_TEXT,

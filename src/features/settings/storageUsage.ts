@@ -1,25 +1,29 @@
-import { BYTE_UNITS, STORAGE_AREAS, type StorageAreaId } from '@config/app_settings_config';
-import type { KeyValueStorage } from '@/lib/repositories/localProjectRepository';
+import { BYTE_UNITS } from '@config/app_settings_config';
+import { USAGE_KINDS, type UsageKind } from '@config/data_config';
 
-export interface StorageUsage {
-  areas: { id: StorageAreaId; label: string; bytes: number }[];
-  totalBytes: number;
+/** What GET /api/storage answers. */
+export interface StorageStatus {
+  fileStorage: 'r2' | 'disk';
+  documentBytes: number;
+  usage: Record<UsageKind, number>;
+  limits: Record<UsageKind, { perMinute: number; perDay: number }>;
 }
 
-/**
- * Approximate localStorage space per area. Browsers store strings as UTF-16, so each character of
- * the key and value counts as 2 bytes.
- */
-export function measureStorage(storage: Pick<KeyValueStorage, 'getItem'>): StorageUsage {
-  const areas = STORAGE_AREAS.map((area) => ({
-    id: area.id,
-    label: area.label,
-    bytes: area.keys.reduce((sum, key) => {
-      const value = storage.getItem(key);
-      return value === null ? sum : sum + (key.length + value.length) * 2;
-    }, 0),
-  }));
-  return { areas, totalBytes: areas.reduce((sum, a) => sum + a.bytes, 0) };
+export interface UsageRow {
+  kind: UsageKind;
+  used: number;
+  limit: number;
+  /** Share of the daily limit in use, 0–1. */
+  ratio: number;
+}
+
+/** One meter per kind of request: used in the last 24 hours against the daily limit. */
+export function usageRows(status: Pick<StorageStatus, 'usage' | 'limits'>): UsageRow[] {
+  return USAGE_KINDS.map((kind) => {
+    const used = status.usage[kind] ?? 0;
+    const limit = status.limits[kind].perDay;
+    return { kind, used, limit, ratio: limit > 0 ? Math.min(1, used / limit) : 1 };
+  });
 }
 
 /** 0 → "0 B", 1536 → "1.5 KB", 5242880 → "5 MB". */

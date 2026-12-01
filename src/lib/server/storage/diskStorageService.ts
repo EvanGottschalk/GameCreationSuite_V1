@@ -4,10 +4,12 @@ import path from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as NodeWebReadableStream } from 'node:stream/web';
+import { LOCAL_UPLOAD_ROUTE, UPLOAD_TOKEN_PARAM } from '@config/data_config';
 import type { ByteRange, StorageService } from './StorageService';
+import { makeUploadToken } from './uploadToken';
 
 /**
- * Files on the local disk under `root` (development). Keys must already be validated; as a second
+ * Files on the local disk under `root` (development and tests). Keys must already be validated; as a second
  * guard, any key that would resolve outside `root` is refused.
  */
 export function createDiskStorageService(root: string): StorageService {
@@ -72,6 +74,19 @@ export function createDiskStorageService(root: string): StorageService {
 
     async remove(key) {
       await rm(resolve(key), { force: true });
+    },
+
+    async signUpload(key, mimeType, bytes) {
+      const token = makeUploadToken(key, mimeType, bytes);
+      return {
+        url: `${LOCAL_UPLOAD_ROUTE}/${key}?${UPLOAD_TOKEN_PARAM}=${encodeURIComponent(token)}`,
+        headers: { 'Content-Type': mimeType },
+      };
+    },
+
+    // The app streams disk files itself (GET /api/files/<key>).
+    async signDownload() {
+      return null;
     },
   };
 }

@@ -29,6 +29,8 @@ export interface CopyDeps {
   storage: StorageService;
   /** Shrinks and encodes a reference image (sharp by default). */
   prepareImage?: (data: Uint8Array) => Promise<TextImage>;
+  /** Rate limit and daily cap (Phase 9); see GenerationDeps.claim. */
+  claim?: (modelId: string) => Promise<string | null>;
 }
 
 type Answer<T> = { status: number; body: T | { error: string } };
@@ -69,7 +71,7 @@ export function parseAdText(text: string): AdText {
 /** Checks the request, builds the prompt, attaches the reference images, and asks Claude. */
 export async function handleCopy(
   raw: unknown,
-  { textProvider, storage, prepareImage = defaultPrepare }: CopyDeps,
+  { textProvider, storage, prepareImage = defaultPrepare, claim }: CopyDeps,
 ): Promise<Answer<CopyResponse>> {
   const parsed = copyRequestSchema.safeParse(raw);
   if (!parsed.success || !isSafeId(parsed.data.projectId)) {
@@ -107,6 +109,9 @@ export async function handleCopy(
       return fail(400, GENERATION_ERRORS.missingFile(image.name));
     }
   }
+
+  const limited = await claim?.(model.id);
+  if (limited) return fail(429, limited);
 
   const overlay = req.copyKindId === 'overlay';
   try {

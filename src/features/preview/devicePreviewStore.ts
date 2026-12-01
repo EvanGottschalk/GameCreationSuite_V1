@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
+import { serverJsonStorage } from '@/lib/data/serverStorage';
 import {
   DESKTOP_PRESETS,
   DEVICE_PREVIEW_STORAGE_KEY,
@@ -42,7 +43,7 @@ export const useDevicePreviewStore = create<DevicePreviewState>()(
     }),
     {
       name: DEVICE_PREVIEW_STORAGE_KEY,
-      storage: createJSONStorage(() => localStorage),
+      storage: serverJsonStorage(),
       partialize: ({ byProject }) => ({ byProject }),
       merge: (persisted, current) => {
         const stored = (persisted ?? {}) as { byProject?: unknown };

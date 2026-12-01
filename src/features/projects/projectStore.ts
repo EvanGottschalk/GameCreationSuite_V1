@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { ACTIVE_PROJECT_STORAGE_KEY, PROJECT_TOAST_TEXT } from '@config/projects_config';
 import type { ProjectRepository } from '@/lib/repositories/ProjectRepository';
-import { projectRepository } from '@/lib/repositories/localProjectRepository';
+import { projectRepository } from '@/lib/repositories/apiProjectRepository';
 import type { NewProject, Project, ProjectPatch } from '@/lib/schemas/project';
 import { toast } from '@/stores/toastStore';
 
@@ -23,7 +23,7 @@ interface ProjectState {
 }
 
 let repository: ProjectRepository = projectRepository;
-/** Swaps the repository (tests now; the API-backed one in Phase 9). */
+/** Swaps the repository (unit tests use the localStorage one with an in-memory store). */
 export function setProjectRepository(next: ProjectRepository) {
   repository = next;
 }

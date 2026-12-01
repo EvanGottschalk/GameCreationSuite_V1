@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { DEFAULT_ROUTE, NAV_ITEMS } from '../../config/routes_config';
 import { SITE_NAME } from '../../config/site_metadata';
 import { NAV_ATTRIBUTE, THEME_ATTRIBUTE } from '../../config/theme_config';

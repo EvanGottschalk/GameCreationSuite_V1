@@ -4,9 +4,9 @@ import {
   APP_SETTINGS_STORAGE_KEY,
   SETTINGS_SECTION_IDS,
   APP_SETTINGS_TEXT,
-  STORAGE_AREAS,
 } from '@config/app_settings_config';
 import { ASSETS_STORAGE_KEY, SELECTION_STORAGE_KEY } from '@config/assets_config';
+import { SYNCED_DOCUMENTS } from '@config/data_config';
 import { OUTPUT_TYPES } from '@config/generation_config';
 import { WORKSPACE_STORAGE_KEY, FACTORY_DEFAULT_PRESET_ID } from '@config/panel_config';
 import { ACTIVE_PROJECT_STORAGE_KEY, PROJECTS_STORAGE_KEY } from '@config/projects_config';
@@ -22,7 +22,7 @@ import {
 } from '@config/theme_config';
 import { DOCK } from '@config/panel_config';
 import { SHELL } from '@config/ui_config';
-import { formatBytes, measureStorage } from '@/features/settings/storageUsage';
+import { formatBytes, usageRows } from '@/features/settings/storageUsage';
 import { useLayoutStore } from '@/features/workspace/layoutStore';
 import { modelsFor, resolveModel } from '@/lib/models';
 import { parseAppSettings } from '@/lib/schemas/appSettings';
@@ -182,25 +182,29 @@ describe('providerKeyStatus', () => {
 });
 
 describe('storage usage', () => {
-  it('covers every storage key the app writes', () => {
-    const keys = STORAGE_AREAS.flatMap((a) => [...a.keys]);
-    [
-      PROJECTS_STORAGE_KEY,
-      ACTIVE_PROJECT_STORAGE_KEY,
-      WORKSPACE_STORAGE_KEY,
-      UI_STORAGE_KEY,
-      APP_SETTINGS_STORAGE_KEY,
-      ASSETS_STORAGE_KEY,
-      SELECTION_STORAGE_KEY,
-    ].forEach((key) => expect(keys).toContain(key));
+  it('syncs every per-user store except appearance and the last-open project', () => {
+    [WORKSPACE_STORAGE_KEY, APP_SETTINGS_STORAGE_KEY, SELECTION_STORAGE_KEY].forEach((key) =>
+      expect(SYNCED_DOCUMENTS).toContain(key),
+    );
+    [UI_STORAGE_KEY, ACTIVE_PROJECT_STORAGE_KEY, PROJECTS_STORAGE_KEY, ASSETS_STORAGE_KEY].forEach(
+      (key) => expect(SYNCED_DOCUMENTS).not.toContain(key),
+    );
   });
 
-  it('measures each area as UTF-16 (2 bytes per character)', () => {
-    const data: Record<string, string> = { [WORKSPACE_STORAGE_KEY]: 'abcd' };
-    const usage = measureStorage({ getItem: (k) => data[k] ?? null });
-    const layouts = usage.areas.find((a) => a.id === 'layouts');
-    expect(layouts?.bytes).toBe((WORKSPACE_STORAGE_KEY.length + 4) * 2);
-    expect(usage.totalBytes).toBe(layouts?.bytes);
+  it('shows each kind of request against its daily limit', () => {
+    const rows = usageRows({
+      usage: { generate: 150, copy: 0, upload: 5 },
+      limits: {
+        generate: { perMinute: 10, perDay: 300 },
+        copy: { perMinute: 10, perDay: 0 },
+        upload: { perMinute: 10, perDay: 2 },
+      },
+    });
+    expect(rows.map((r) => [r.kind, r.ratio])).toEqual([
+      ['generate', 0.5],
+      ['copy', 1],
+      ['upload', 1],
+    ]);
   });
 
   it('formats bytes', () => {

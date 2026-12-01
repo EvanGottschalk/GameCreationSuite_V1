@@ -1,5 +1,5 @@
 import * as Phaser from 'phaser';
-import { GAME_COLORS } from '@config/game_config';
+import { GAME_COLORS, GAME_LOADER_CROSS_ORIGIN } from '@config/game_config';
 import type { GameManifest } from '@/lib/game/manifest';
 import type { GameTemplate, MountOptions, RunningGame } from '../../types';
 import { gameSizeFor, PlayScene, type SceneData } from './PlayScene';
@@ -26,6 +26,7 @@ export const phaser2dTemplate: GameTemplate = {
         scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
         physics: { default: 'arcade', arcade: { debug: false } },
         input: { activePointers: 3 },
+        loader: { crossOrigin: GAME_LOADER_CROSS_ORIGIN },
         banner: false,
         scene: [],
       });

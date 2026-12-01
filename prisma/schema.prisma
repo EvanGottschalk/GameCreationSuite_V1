@@ -1,0 +1,97 @@
+// GameCreationSuite database (Neon Postgres in production, `prisma dev` locally).
+// V1 is single-user: every row has an `ownerId` (always the same id for now) so accounts can be
+// added later without reshaping the tables. Rows are validated with the app's zod schemas when
+// read (src/lib/server/data), so the JSON columns keep the exact shapes the UI uses.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Project {
+  id            String   @id @default(uuid())
+  ownerId       String
+  name          String
+  description   String
+  tags          String[]
+  coverAssetId  String?
+  gameType      String
+  platformFocus String
+  /// projectSettingsSchema (categories, model overrides, game profiles, export).
+  settings      Json
+  archived      Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  assets   Asset[]
+  manifest GameManifest?
+
+  @@index([ownerId])
+}
+
+model Asset {
+  id                 String   @id @default(uuid())
+  ownerId            String
+  projectId          String
+  project            Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name               String
+  description        String
+  purpose            String
+  categoryId         String?
+  promoType          String?
+  tags               String[]
+  kind               String
+  text               String?
+  /// fileRefSchema (key, mimeType, size, width, height, durationMs).
+  file               Json?
+  /// The file's storage key, copied out of `file` so "is this file still used?" is one query.
+  fileKey            String?
+  source             String
+  /// lineageSchema (inputs, model, endpoint, prompt, job id).
+  lineage            Json?
+  onReferenceBoard   Boolean
+  pinnedReferenceIds String[]
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([ownerId])
+  @@index([projectId])
+  @@index([fileKey])
+}
+
+/// The starter game's manifest per project (written by the Workspace, read by /play).
+model GameManifest {
+  projectId String   @id
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  json      String
+  updatedAt DateTime @updatedAt
+}
+
+/// Saved UI state, one JSON document per store: workspace layouts and presets, app settings,
+/// generation threads, Reference Board ticks, Device Preview and Ad Composer choices.
+/// The allowed names and size cap are in config/data_config.ts.
+model UserDocument {
+  ownerId   String
+  name      String
+  data      Json
+  updatedAt DateTime @updatedAt
+
+  @@id([ownerId, name])
+}
+
+/// One row per request sent to a paid or rate-limited provider (generation, ad copy) or upload.
+/// Used for rate limits and daily caps (config/data_config.ts → USAGE_LIMITS).
+model UsageEvent {
+  id        String   @id @default(uuid())
+  ownerId   String
+  kind      String
+  provider  String?
+  modelId   String?
+  createdAt DateTime @default(now())
+
+  @@index([ownerId, kind, createdAt])
+}

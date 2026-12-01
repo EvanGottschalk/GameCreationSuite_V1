@@ -237,6 +237,8 @@ function memoryFiles(keys: string[]): StorageService {
       return null;
     },
     async remove() {},
+    signUpload: async (key) => ({ url: `/upload/${key}`, headers: {} }),
+    signDownload: async () => null,
   };
 }
 

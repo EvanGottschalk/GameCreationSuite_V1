@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
+import { serverJsonStorage } from '@/lib/data/serverStorage';
 import {
   APP_SETTINGS_STORAGE_KEY,
   APP_SETTINGS_STORAGE_VERSION,
@@ -34,7 +35,7 @@ export const useAppSettingsStore = create<AppSettingsState>()(
     {
       name: APP_SETTINGS_STORAGE_KEY,
       version: APP_SETTINGS_STORAGE_VERSION,
-      storage: createJSONStorage(() => localStorage),
+      storage: serverJsonStorage(),
       partialize: ({ defaultModels }) => ({ defaultModels }),
       merge: (persisted, current) => ({ ...current, ...parseAppSettings(persisted) }),
       skipHydration: true,

@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test, type Page, type Route } from './fixtures';
 import { ASSET_TOAST_TEXT, INSPECTOR_TEXT, REFERENCE_BOARD_TEXT } from '../../config/assets_config';
 import {
   GENERATION_ERRORS,

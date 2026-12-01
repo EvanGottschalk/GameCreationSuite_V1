@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import {
   ASSET_LIBRARY_TEXT,
   ASSET_TOAST_TEXT,

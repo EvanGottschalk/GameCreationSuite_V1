@@ -4,8 +4,9 @@
 // src/lib/files/*, src/lib/server/storage/*, and src/app/api/{uploads,files}.
 
 // ─── Storage ───────────────────────────────────────────────────────────────────
-// Asset records (metadata) live in localStorage until Phase 9. Files live in a StorageService:
-// the local disk in development (FILE_STORAGE_DIR), Cloudflare R2 from Phase 9.
+// Asset records live in the database (Phase 9; config/data_config.ts). This localStorage key held
+// them in Phases 5–8 and is read once to move them in. Files live in a StorageService: Cloudflare
+// R2 when it's set up, otherwise the local disk (FILE_STORAGE_DIR).
 export const ASSETS_STORAGE_KEY = 'gcs-assets';
 export const ASSETS_STORAGE_VERSION = 1;
 // Which assets are ticked for the next generation, and which one is open in Preview/Inspector.
@@ -16,13 +17,14 @@ export const SELECTION_STORAGE_KEY = 'gcs-selection';
 export const FILE_STORAGE_DIR = '.local-storage/uploads';
 
 // ─── Routes ────────────────────────────────────────────────────────────────────
-export const UPLOAD_ROUTE = '/api/uploads'; // POST multipart: file + projectId
-export const FILES_ROUTE = '/api/files'; // GET/DELETE /api/files/<key>
-// Form field names for uploads.
-export const UPLOAD_FIELDS = { file: 'file', projectId: 'projectId' };
+export const UPLOAD_ROUTE = '/api/uploads'; // POST { projectId, mimeType, size } → signed upload link
+export const FILES_ROUTE = '/api/files'; // GET (R2: redirect to a signed link) / DELETE /api/files/<key>
 // Files are never rewritten under the same key, so browsers may cache them for good.
 export const FILE_CACHE_CONTROL = 'private, max-age=31536000, immutable';
 export const FILE_RESPONSE_HEADERS = { 'X-Content-Type-Options': 'nosniff' };
+// Images drawn onto canvases are loaded with CORS, so the canvas can still be exported when the
+// file comes from Cloudflare R2 through a redirect (Phase 9).
+export const IMAGE_CROSS_ORIGIN = 'anonymous';
 
 // ─── Kinds, purposes, sources ──────────────────────────────────────────────────
 export const ASSET_KINDS = ['text', 'image', 'video', 'animation'] as const;
@@ -60,6 +62,7 @@ export const ASSET_LIMITS = {
   descriptionMax: 1000,
   textMax: 8000, // Characters in a note
   noteNameWords: 6, // A note without a title is named after its first words
+  createManyMax: 5000, // Assets created or deleted in one request (duplicating a project)
 };
 
 const MB = 1024 * 1024;
