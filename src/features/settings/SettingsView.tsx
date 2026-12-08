@@ -49,8 +49,8 @@ export function SettingsView() {
     // The uiStore is rehydrated by UiSync; these stores are rehydrated where they're used.
     if (!useLayoutStore.getState().hydrated) void useLayoutStore.persist.rehydrate();
     if (!useAppSettingsStore.getState().hydrated) void useAppSettingsStore.persist.rehydrate();
-    void useProjectStore.getState().load();
-    void useAssetStore.getState().load();
+    useProjectStore.getState().ensureLoaded();
+    useAssetStore.getState().ensureLoaded();
   }, []);
 
   const select = (id: string) => {

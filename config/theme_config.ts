@@ -66,22 +66,46 @@ export const THEME_COLORS: Record<ThemeMode, Record<string, string>> = {
     'line-strong': '#C4BEDA',
     fg: '#1C1830',
     'fg-muted': '#5D5776',
-    'fg-faint': '#9690AC',
+    'fg-faint': '#8A84A2', // Darkened in Phase 10 for 3:1 on every surface
     accent: '#6B42E0',
     'accent-strong': '#5530C8',
     'accent-soft': '#ECE5FF',
     'accent-contrast': '#FFFFFF',
-    signal: '#0A9A68',
+    signal: '#078456', // Darkened in Phase 10 so white text on it reaches 4.5:1
     'signal-soft': '#DDF6EC',
     'signal-contrast': '#FFFFFF',
-    danger: '#D93654',
+    danger: '#C42A47', // Darkened in Phase 10 (4.5:1 on danger-soft)
     'danger-soft': '#FCE4E9',
-    warning: '#B97500',
+    warning: '#9A6200', // Darkened in Phase 10 (4.5:1 as text)
     focus: '#6B42E0',
     overlay: 'rgba(28, 24, 48, 0.38)',
     shadow: 'rgba(28, 24, 48, 0.14)',
   },
 };
+
+// ─── Contrast requirements (Phase 10) ──────────────────────────────────────────
+// Every pair below is checked in both themes and every accent strength by
+// tests/unit/contrast.test.ts. 4.5 = WCAG AA for body text; 3 = AA for large text and for
+// non-text UI (focus rings, icons, the signal marker). Disabled controls are exempt (WCAG), so
+// `fg-faint` is only held to 3 where it marks disabled or decorative text.
+export const CONTRAST_MIN = { text: 4.5, ui: 3 };
+export const CONTRAST_PAIRS: { fg: string; on: string[]; min: keyof typeof CONTRAST_MIN }[] = [
+  {
+    fg: 'fg',
+    on: ['bg', 'surface', 'surface-raised', 'surface-sunken', 'accent-soft'],
+    min: 'text',
+  },
+  { fg: 'fg-muted', on: ['bg', 'surface', 'surface-raised', 'surface-sunken'], min: 'text' },
+  { fg: 'fg-faint', on: ['bg', 'surface', 'surface-raised'], min: 'ui' },
+  { fg: 'accent', on: ['bg', 'surface', 'surface-raised'], min: 'text' }, // Links, accent labels
+  { fg: 'accent', on: ['accent-soft'], min: 'ui' }, // Icons on selected tiles
+  { fg: 'accent-contrast', on: ['accent', 'accent-strong'], min: 'text' }, // Primary buttons
+  { fg: 'signal-contrast', on: ['signal'], min: 'text' }, // Generate button
+  { fg: 'signal', on: ['surface', 'signal-soft'], min: 'ui' }, // Active marker, success bar
+  { fg: 'danger', on: ['surface', 'surface-raised', 'danger-soft'], min: 'text' }, // Errors
+  { fg: 'warning', on: ['surface', 'surface-raised'], min: 'text' }, // Hints that block an action
+  { fg: 'focus', on: ['bg', 'surface', 'surface-raised'], min: 'ui' }, // Focus ring
+];
 
 // ─── Accent intensity (Settings → Appearance) ──────────────────────────────────
 // How strong the violet accent is. 'standard' uses THEME_COLORS as-is; the others override only

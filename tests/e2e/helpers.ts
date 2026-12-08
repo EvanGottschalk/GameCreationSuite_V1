@@ -5,6 +5,7 @@ import { PLATFORM_FOCUSES } from '../../config/game_platform_config';
 import { BUILT_IN_PRESETS, WORKSPACE_TEXT } from '../../config/panel_config';
 import { CREATE_PROJECT_TEXT, PROJECTS_TEXT } from '../../config/projects_config';
 import { ROUTES } from '../../config/routes_config';
+import { TOAST } from '../../config/ui_config';
 
 const board = REFERENCE_BOARD_TEXT;
 
@@ -44,6 +45,23 @@ export async function uploadPng(page: Page, name: string) {
   await expect(page.getByText(ASSET_TOAST_TEXT.uploaded(1)).first()).toBeVisible({
     timeout: E2E_BULK_UPLOAD_TIMEOUT_MS,
   });
+}
+
+/**
+ * Closes every notification. Deletes wait for their Undo toast to close (Phase 10), so this makes
+ * them happen now. Pass `deleteRoute` to also wait for that delete request to finish.
+ */
+export async function closeToasts(page: Page, deleteRoute?: RegExp) {
+  const done = deleteRoute
+    ? page.waitForResponse(
+        (r) =>
+          deleteRoute.test(new URL(r.url()).pathname) &&
+          ['DELETE', 'POST'].includes(r.request().method()),
+      )
+    : null;
+  const buttons = page.getByRole('button', { name: TOAST.dismiss });
+  while ((await buttons.count()) > 0) await buttons.first().click();
+  await done;
 }
 
 export const focusLabel = (id: 'mobile_first' | 'web_first') =>

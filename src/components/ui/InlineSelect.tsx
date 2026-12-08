@@ -15,7 +15,7 @@ export function InlineSelect({ label, options, className, ...rest }: InlineSelec
       aria-label={label}
       className={cn(
         'h-8 max-w-full cursor-pointer rounded-input border border-line bg-surface-raised px-2 text-xs text-fg',
-        'transition-colors duration-fast hover:border-line-strong focus-visible:border-accent focus-visible:outline-none',
+        'transition-colors duration-fast hover:border-line-strong focus-visible:border-accent focus-visible:outline-offset-0',
         className,
       )}
       {...rest}

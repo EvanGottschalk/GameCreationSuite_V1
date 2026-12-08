@@ -231,7 +231,7 @@ export function GenerationPanel({ params, clearMode }: GenerationPanelProps) {
                       job.savedAssetId &&
                       useSelectionStore.getState().focus(project.id, job.savedAssetId),
                     onRegenerate: () => regenerate(job),
-                    onDiscard: () => void store.discard(job.id),
+                    onDiscard: () => store.discard(job.id),
                   }}
                 />
               ))}

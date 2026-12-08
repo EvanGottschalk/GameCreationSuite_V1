@@ -1,11 +1,10 @@
 'use client';
 
-import { DELETE_PROJECT_TEXT, PROJECT_TOAST_TEXT } from '@config/projects_config';
+import { DELETE_PROJECT_TEXT } from '@config/projects_config';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import type { Project } from '@/lib/schemas/project';
-import { toast } from '@/stores/toastStore';
-import { deleteProjectWithAssets } from '@/features/assets/projectAssets';
+import { deleteProjectWithUndo } from '@/features/assets/projectAssets';
 
 export interface DeleteProjectDialogProps {
   project: Project | null;
@@ -13,7 +12,7 @@ export interface DeleteProjectDialogProps {
   onDeleted?: () => void;
 }
 
-/** Confirms and deletes a project. */
+/** Confirms and deletes a project, with an Undo toast. */
 export function DeleteProjectDialog({ project, onClose, onDeleted }: DeleteProjectDialogProps) {
   if (!project) return null;
   return (
@@ -28,9 +27,8 @@ export function DeleteProjectDialog({ project, onClose, onDeleted }: DeleteProje
           </Button>
           <Button
             variant="danger"
-            onClick={async () => {
-              await deleteProjectWithAssets(project.id);
-              toast({ title: PROJECT_TOAST_TEXT.deleted, body: project.name });
+            onClick={() => {
+              deleteProjectWithUndo(project);
               onClose();
               onDeleted?.();
             }}

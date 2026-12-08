@@ -61,7 +61,7 @@ export function AssetLibraryPanel() {
           value={filters.search}
           placeholder={text.searchPlaceholder}
           onChange={(e) => set({ search: e.target.value })}
-          className="h-8 w-full rounded-input border border-line bg-surface-raised pr-2 pl-7 text-xs text-fg placeholder:text-fg-faint hover:border-line-strong focus-visible:border-accent focus-visible:outline-none"
+          className="h-8 w-full rounded-input border border-line bg-surface-raised pr-2 pl-7 text-xs text-fg placeholder:text-fg-faint hover:border-line-strong focus-visible:border-accent focus-visible:outline-offset-0"
         />
       </label>
       <InlineSelect

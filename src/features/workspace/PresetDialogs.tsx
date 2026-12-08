@@ -9,6 +9,7 @@ import {
 import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
+import { withUndo } from '@/lib/undo';
 import { toast } from '@/stores/toastStore';
 import { presetNameError, useLayoutStore } from './layoutStore';
 import type { DockController } from './useDockController';
@@ -138,8 +139,18 @@ export function PresetDialogs({ dialog, onClose, dock }: PresetDialogsProps) {
           <Button
             variant="danger"
             onClick={() => {
-              useLayoutStore.getState().deleteUserPreset(preset.id);
-              toast({ title: PRESET_TOAST_TEXT.deleted, body: preset.name });
+              const state = useLayoutStore.getState();
+              const index = state.userPresets.findIndex((p) => p.id === preset.id);
+              const was = {
+                default: state.defaultPresetId === preset.id,
+                active: state.activePresetId === preset.id,
+              };
+              state.deleteUserPreset(preset.id);
+              withUndo({
+                title: PRESET_TOAST_TEXT.deleted,
+                body: preset.name,
+                undo: () => useLayoutStore.getState().restoreUserPreset(preset, index, was),
+              });
               onClose();
             }}
           >

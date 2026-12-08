@@ -66,7 +66,8 @@ export function TagInput({
         className={cn(
           'flex min-h-9 flex-wrap items-center gap-1.5 rounded-input border border-line',
           'bg-surface-raised px-2 py-1 transition-colors duration-fast',
-          'hover:border-line-strong has-[:focus-visible]:border-accent',
+          'hover:border-line-strong has-[input:focus-visible]:border-accent',
+          'has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-focus',
         )}
       >
         {value.map((tag) => (

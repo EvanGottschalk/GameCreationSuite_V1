@@ -105,6 +105,12 @@
   .signal-bar {
     background-image: linear-gradient(to bottom, var(--gcs-signal), var(--gcs-accent));
   }
+  /* On phones the rail is a bottom bar, so the marker lies along the top of the tile. */
+  @media (width < theme(--breakpoint-sm)) {
+    .signal-bar {
+      background-image: linear-gradient(to right, var(--gcs-signal), var(--gcs-accent));
+    }
+  }
 }
 
 /*

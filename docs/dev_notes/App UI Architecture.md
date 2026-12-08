@@ -1,6 +1,6 @@
 # App UI Architecture
 
-**Last updated:** 2026-11-30
+**Last updated:** 2026-12-05
 **Status:** **Shell implemented (Phase 1):** NavRail, the three section routes, the theme switcher, and the base primitives. **Workspace panels and layout presets implemented (Phase 2)** with placeholder panel content. **Projects, Create Project, Project Settings, and the Workspace project switcher implemented (Phase 3).** **App Settings implemented (Phase 4).** **Reference Board, Asset Library, Preview, Inspector, Category Guide, and the Generation panel's reference summary implemented (Phase 5).** **Generation panel (game assets) implemented (Phase 6).** **Promotional mode and the Ad Composer implemented (Phase 6b).** **Device Preview, the /play game page, and Project Settings → Platforms → Game UI profiles implemented (Phase 7).** **Project Settings → Export (details, icon and splash, store checklist, web and native downloads) and Device Preview screenshot capture implemented (Phase 8).** This maps how every section, menu, and panel connects, based on `Plans/1 - Initial Development Plan.md`. Update it as the UI is built.
 
 ---
@@ -165,18 +165,37 @@ Panels never call each other directly. All connections go through the shared sto
 
 ## 5. Global UI Elements
 
-- **Toasts**: job finished/failed, save confirmations, errors.
+- **Toasts**: job finished/failed, save confirmations, errors. Deletes and discards get an **Undo** button (Phase 10, §6b).
 - **Modals**: Create Project, Confirm Delete, Save Preset As, Upload.
 - **Theme**: toggled from the NavRail or Settings → Appearance. Applies instantly everywhere.
 - **Accent strength and density** ✅ (Settings → Appearance) apply instantly everywhere and before first paint on reload (`data-accent` / `data-density` on `<html>`). Compact density tightens spacing, control heights, the section header, rail tiles, and dock tab bars; text size is unchanged.
 
 ## 6. Responsive Behavior
 
-**The suite itself** is desktop-first. Below a breakpoint (value in config), the dock area collapses into a single-panel tabbed view, and the NavRail becomes icon-only or a bottom bar.
+**The suite itself** is desktop-first. ✅ (Phase 10)
+- **Below 1024px** (`COMPACT_WORKSPACE_QUERY`; phones and portrait tablets) the Workspace shows **one panel at a time**. A tab strip under the header lists every panel (Reference Board, Generation, Preview, Asset Library, Inspector, Device Preview, Category Guide), and Generation opens first. The chosen panel is remembered per browser. The Layout and Window menus are hidden, because layouts belong to the dock. The saved dock layout is kept, and widening the window brings it back.
+- **Below 768px** (`md`) the NavRail is icon-only, as before.
+- **Below 640px** (`sm`, phones) the NavRail becomes a **bottom tab bar** with a label under each icon. The signal bar runs along the top of the active tab. The theme switcher is then only in Settings → Appearance. The Workspace header hides its "Workspace" title (screen readers still get it), so the project name fits. Toasts sit above the bar and span the width.
+
+## 6a. Keyboard & Accessibility ✅ (Phase 10)
+
+- **Skip to content**: the first Tab stop on every page. It shows when focused and moves focus to the page content.
+- **F6 / Shift+F6** move focus between regions: the nav, the section header, each Workspace panel group (onto its focused tab), and the page content. On small screens the regions are the panel tab strip and the panel. Arrow keys move between tabs inside a panel group or the tab strip. Enter opens a tab, and Delete closes it (in the dock).
+- **Focus** is a 2px violet ring on every control, text fields and menu items included.
+- **Contrast**: every text and UI color pair listed in `config/theme_config.ts` reaches WCAG AA in both themes and every accent strength. A unit test checks this.
+- Toasts with an action (Undo) pause while the pointer is over them. Any toast pauses while it has keyboard focus.
+
+## 6b. Loading, Errors & Undo ✅ (Phase 10)
+
+- **Loading**: Projects, Workspace, and Project Settings show placeholder blocks while data loads. The Workspace waits for both projects and assets.
+- **Can't reach the server**: those pages show "Couldn't load your projects", the reason, and **Try again**. If saved layouts and settings can't be read, one toast says that defaults are showing and changes won't be saved until a reload. If a save fails, one toast says it's being retried, and a "Changes saved" toast follows when it works.
+- **Undo** (toast button, 8 seconds): deleting an asset (Inspector or Reference Board, after the confirm dialog), deleting a project (after the confirm dialog), deleting a layout preset (Layout menu or Settings → Workspace), and discarding or removing a Generation result. The item disappears at once and comes back in place on Undo. The delete becomes final when the toast closes or the page is closed.
 
 **Games made with the suite** are fully responsive on both desktop and mobile. Each game has separate mobile and desktop UI profiles, which you can view in the Device Preview panel. See `App Software Architecture.md` §8b.
 
 ## 7. Change Log
+
+- 2026-12-05: Phase 10: single-panel Workspace below 1024px, a bottom nav bar on phones, the skip link, F6 region cycling, stronger focus rings, contrast fixes in the light theme, loading placeholders, "Couldn't load" states with Try again, save-failure toasts, and Undo for deletes and discards (see §6–6b).
 
 - 2026-12-01: Phase 9: data is saved in the database, so every browser shows the same projects, layouts, and settings (appearance stays per browser). The first visit from a browser with older data shows a "Moved N projects…" toast. Settings → Storage shows what's saved, where files are kept, and today's usage against the limits. New `/unlock` page (no nav rail) asks for the site password when `APP_PASSWORD` is set.
 

@@ -1,6 +1,6 @@
 # Feature: Customizable UI
 
-**Status:** In progress. Phase 1 (shell, nav, themes, primitives) and Phase 2 (docking panels, layout presets) done 2026-11-29. Phase 3 (Projects, Project Settings, Workspace project switcher) done 2026-11-29. Phase 4 (App Settings: theme, accent strength, density, layout management) done 2026-11-29. Phase 5 filled in the Reference Board, Asset Library, Preview, Inspector, and Category Guide panels (2026-11-29). Phase 6 filled in the Generation panel and Project Settings → Generation models (2026-11-30).
+**Status:** In progress. Phase 1 (shell, nav, themes, primitives) and Phase 2 (docking panels, layout presets) done 2026-11-29. Phase 3 (Projects, Project Settings, Workspace project switcher) done 2026-11-29. Phase 4 (App Settings: theme, accent strength, density, layout management) done 2026-11-29. Phase 5 filled in the Reference Board, Asset Library, Preview, Inspector, and Category Guide panels (2026-11-29). Phase 6 filled in the Generation panel and Project Settings → Generation models (2026-11-30). Phase 10 added small-screen layouts, keyboard navigation, contrast checks, loading and error states, and Undo (2026-12-05).
 **Source:** `App Initial Description.md` item 1
 
 ## Summary
@@ -16,6 +16,9 @@ An Adobe-style interface. A left nav column switches between app sections. The W
 - **Workspace header** ✅: project switcher (name menu, plus "All projects") and a Project Settings button. `/workspace` without `?project=` opens the last project. With no project, it shows "No project open"; with an unknown id, "Project not found".
 - **Project settings** ✅ (inside a project, `/projects/<id>/settings`): General (name, description, tags, game type shown read-only), Categories (edit each built-in category's AI description, add/edit/remove custom categories), Generation (default category; model per output type, or the app default), Platforms (Platform Focus and what it sets up), Export (Coming soon, Phase 8). Changes collect in a draft; a bottom bar offers Discard and Save changes.
 - **App settings** (app-wide): Appearance, Workspace, AI Providers, Storage & Usage, About.
+- **Small screens** ✅ (Phase 10): below 1024px the Workspace shows one panel at a time with a tab strip, and the dock layout is kept for wider windows. On phones the nav is a bottom bar.
+- **Keyboard and accessibility** ✅ (Phase 10): a skip link, F6 / Shift+F6 to jump between the nav, header, and panel groups, visible focus rings everywhere, and colors checked for WCAG AA contrast in both themes.
+- **Loading, errors, Undo** ✅ (Phase 10): placeholders while data loads, a clear message with Try again when the server can't be reached, toasts when saves fail (retried automatically), and Undo for deleting assets, projects, and layout presets and for discarding generation results.
 
 ## Implementation Notes
 - Panel registry (`src/features/workspace/panelRegistry.tsx`) plus `config/panel_config.ts` (panel metadata, built-in presets as declarative steps, dock sizes and theme, all Workspace text). Theme tokens live in `config/theme_config.ts`.

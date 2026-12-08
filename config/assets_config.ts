@@ -218,7 +218,7 @@ export const INSPECTOR_TEXT = {
 
 export const DELETE_ASSET_TEXT = {
   title: (name: string) => `Delete “${name}”?`,
-  body: 'The asset and its file are removed from this project. You can’t undo this.',
+  body: 'The asset and its file are removed from this project. You can undo this for a few seconds.',
   confirm: 'Delete asset',
   cancel: 'Cancel',
 };

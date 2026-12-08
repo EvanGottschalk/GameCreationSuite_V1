@@ -8,7 +8,7 @@ import {
 } from '../../config/assets_config';
 import { DELETE_PROJECT_TEXT, PROJECTS_TEXT } from '../../config/projects_config';
 import { ROUTES } from '../../config/routes_config';
-import { addNote, createProject, panel, uploadPng, usePreset } from './helpers';
+import { addNote, closeToasts, createProject, panel, uploadPng, usePreset } from './helpers';
 
 const board = REFERENCE_BOARD_TEXT;
 
@@ -130,6 +130,7 @@ test('duplicating and deleting projects keeps shared files until unused', async 
     .getByRole('button', { name: DELETE_PROJECT_TEXT.confirm })
     .click();
   await expect(copy).toHaveCount(1);
+  await closeToasts(page, /^\/api\/projects\//); // Ends the Undo window: delete for real.
   expect((await request.get(src!)).status()).toBe(200);
 
   // Delete the copy: now nothing uses the file, so it's removed.
@@ -142,6 +143,7 @@ test('duplicating and deleting projects keeps shared files until unused', async 
     .getByRole('button', { name: DELETE_PROJECT_TEXT.confirm })
     .click();
   await expect(copy).toHaveCount(0);
+  await closeToasts(page, /^\/api\/projects\//);
   await expect.poll(async () => (await request.get(src!)).status()).toBe(404);
 });
 

@@ -10,6 +10,28 @@ export const SHELL = {
   topBarHeight: 48, // Section header bar height
 };
 
+// Shell text and ids. Used by src/components/shell/AppChrome.tsx and the keyboard region cycling.
+export const SHELL_TEXT = {
+  skipToContent: 'Skip to content', // First Tab stop on every page
+};
+// id of the <main> element (the skip link's target).
+export const MAIN_CONTENT_ID = 'main-content';
+
+// Keyboard: F6 / Shift+F6 move focus between the page's regions (nav, section header, each
+// Workspace panel group or the page content), as in desktop apps. Elements marked with
+// REGION_ATTRIBUTE are regions; Workspace panel groups are found with DOCK_DOM (panel_config.ts).
+// Used by src/components/shell/useRegionCycling.ts.
+export const KEYBOARD = {
+  regionCycleKey: 'F6',
+  regionAttribute: 'data-region',
+  // Where focus lands inside a region: the current item, else the first control.
+  regionEntrySelectors: [
+    '[aria-current="page"]',
+    '[role="tab"][aria-selected="true"]',
+    'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+  ],
+};
+
 // Text in the NavRail. Used by src/components/shell/NavRail.tsx.
 export const NAV_RAIL_TEXT = {
   wordmark: 'GameCreationSuite',
@@ -46,10 +68,37 @@ export const MODAL_TEXT = {
 
 // Used by src/components/ui/Toast.tsx and src/stores/toastStore.ts.
 export const TOAST = {
-  durationMs: 4200, // Auto-dismiss delay
+  durationMs: 4200, // Auto-dismiss delay (paused while the pointer or focus is on the toast)
   maxVisible: 4, // Oldest toasts drop off beyond this
   dismiss: 'Dismiss notification',
   regionLabel: 'Notifications',
+};
+
+// Undo for destructive actions (Phase 10). The item disappears at once; the real delete runs
+// when the toast closes (after `windowMs`, on Dismiss, or when the page is closed). Used by
+// src/lib/undo.ts.
+export const UNDO = {
+  windowMs: 8000,
+};
+export const UNDO_TEXT = {
+  undo: 'Undo',
+  restored: 'Restored',
+  commitFailed: 'Couldn’t finish deleting',
+  commitFailedBody: (reason: string) => `${reason} It has been put back.`,
+};
+
+// Used by src/components/ui/Skeleton.tsx (loading placeholders).
+export const SKELETON_TEXT = {
+  loading: 'Loading…', // Read by screen readers while placeholders show
+};
+
+// Shown in place of a page when its data couldn't be loaded (server or database unreachable).
+// The body is the error's own message (DATA_ERRORS in data_config.ts). Used by
+// src/components/shell/LoadErrorState.tsx.
+export const LOAD_ERROR_TEXT = {
+  title: 'Couldn’t load your projects',
+  retry: 'Try again',
+  retrying: 'Trying…',
 };
 
 // Used by src/components/ui/Tooltip.tsx.

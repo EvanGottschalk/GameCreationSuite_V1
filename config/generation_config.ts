@@ -234,6 +234,8 @@ export const GENERATION_TOAST_TEXT = {
   regenerateReady: 'Ready to regenerate',
   regenerateReadyBody: 'Its references are ticked. Press Generate in the Generation panel.',
   failed: 'Generation failed',
+  discarded: 'Result discarded', // With an Undo button (Phase 10)
+  removed: 'Removed from the thread', // A saved result: the asset stays in the library
 };
 
 // Errors the generate routes return as `{ error }`. Shown in the thread.

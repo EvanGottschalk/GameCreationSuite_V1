@@ -70,7 +70,22 @@ export function createDbAssetRepository(
   db: PrismaClient,
   ownerId: string,
   fileSize: FileSizer,
-): AssetRepository & { isFileUsed(key: string): Promise<boolean> } {
+): AssetRepository & {
+  isFileUsed(key: string): Promise<boolean>;
+  /** The distinct file keys a project's assets use. */
+  projectFileKeys(projectId: string): Promise<string[]>;
+  /** The distinct file keys these assets use. */
+  assetFileKeys(ids: string[]): Promise<string[]>;
+} {
+  async function fileKeysWhere(where: Prisma.AssetWhereInput): Promise<string[]> {
+    const rows = await db.asset.findMany({
+      where: { ...where, ownerId, fileKey: { not: null } },
+      select: { fileKey: true },
+      distinct: ['fileKey'],
+    });
+    return rows.flatMap((r) => (r.fileKey ? [r.fileKey] : []));
+  }
+
   async function ownsProjects(projectIds: string[]): Promise<boolean> {
     const unique = [...new Set(projectIds)];
     const count = await db.project.count({ where: { ownerId, id: { in: unique } } });
@@ -147,6 +162,14 @@ export function createDbAssetRepository(
 
     async isFileUsed(key) {
       return (await db.asset.count({ where: { fileKey: key } })) > 0;
+    },
+
+    async projectFileKeys(projectId) {
+      return fileKeysWhere({ projectId });
+    },
+
+    async assetFileKeys(ids) {
+      return ids.length ? fileKeysWhere({ id: { in: ids } }) : [];
     },
   };
 }

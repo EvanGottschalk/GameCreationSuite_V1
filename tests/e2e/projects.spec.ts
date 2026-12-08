@@ -8,7 +8,8 @@ import {
   WORKSPACE_PROJECT_TEXT,
 } from '../../config/projects_config';
 import { projectRoutes, ROUTES } from '../../config/routes_config';
-import { createProject, focusLabel } from './helpers';
+import { UNDO_TEXT } from '../../config/ui_config';
+import { closeToasts, createProject, focusLabel } from './helpers';
 
 const projectList = (page: Page) => page.getByRole('list', { name: PROJECTS_TEXT.listLabel });
 const card = (page: Page, name: string) =>
@@ -73,6 +74,13 @@ test('projects can be searched, duplicated, archived, and deleted', async ({ pag
   const confirm = page.getByRole('dialog', { name: DELETE_PROJECT_TEXT.title('Neon Drift') });
   await confirm.getByRole('button', { name: DELETE_PROJECT_TEXT.confirm }).click();
   await expect(card(page, 'Neon Drift')).toHaveCount(0);
+  // Undo brings it back; deleting again and closing the toast makes it final.
+  await page.getByRole('button', { name: UNDO_TEXT.undo, exact: true }).click();
+  await expect(card(page, 'Neon Drift')).toBeVisible();
+  await cardAction(page, 'Neon Drift', PROJECTS_TEXT.delete);
+  await confirm.getByRole('button', { name: DELETE_PROJECT_TEXT.confirm }).click();
+  await expect(card(page, 'Neon Drift')).toHaveCount(0);
+  await closeToasts(page, /^\/api\/projects\//);
 
   await page.reload();
   await expect(projectList(page).getByRole('listitem')).toHaveCount(1);

@@ -5,7 +5,12 @@ import 'dockview-react/dist/styles/dockview.css';
 import { PanelsTopLeft } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { createContext, useContext, useEffect, useState } from 'react';
-import { DOCK_THEME, TAB_CONTEXT_MENU, WORKSPACE_TEXT } from '@config/panel_config';
+import {
+  COMPACT_WORKSPACE_QUERY,
+  DOCK_THEME,
+  TAB_CONTEXT_MENU,
+  WORKSPACE_TEXT,
+} from '@config/panel_config';
 import { PROJECT_QUERY_PARAM, projectRoutes } from '@config/routes_config';
 import { SECTION_TEXT } from '@config/ui_config';
 import { SectionHeader } from '@/components/shell/SectionHeader';
@@ -14,15 +19,24 @@ import { Button } from '@/components/ui/Button';
 import { WorkspaceEmpty } from '@/app/workspace/WorkspaceEmpty';
 import { CreateProjectDialog } from '@/features/projects/CreateProjectDialog';
 import { useProjectStore } from '@/features/projects/projectStore';
+import {
+  retryProjectData,
+  useLoadProjectData,
+  useProjectDataError,
+} from '@/features/projects/projectData';
+import { LoadErrorState } from '@/components/shell/LoadErrorState';
 import { useAssetStore } from '@/features/assets/assetStore';
 import { useGenerationPoller } from '@/features/generation/hooks';
 import { useGameManifestSync } from '@/features/play/manifestSync';
+import { useMediaQuery } from '@/lib/useMediaQuery';
+import { CompactWorkspace } from './CompactWorkspace';
 import { useLayoutStore } from './layoutStore';
 import { WorkspaceProjectContext } from './WorkspaceProjectContext';
 import { PANEL_COMPONENTS } from './panelRegistry';
 import { PresetDialogs, type PresetDialog } from './PresetDialogs';
 import { ProjectSwitcher } from './ProjectSwitcher';
 import { useDockController, type DockController } from './useDockController';
+import { WorkspaceSkeleton } from './WorkspaceSkeleton';
 import { WorkspaceToolbar } from './WorkspaceToolbar';
 
 // Lets dockview-rendered parts (the watermark) reach the controller.
@@ -61,11 +75,9 @@ function useWorkspaceProject() {
   const activeId = useProjectStore((s) => s.activeProjectId);
   const wantedId = linkedId ?? activeId;
   const project = useProjectStore((s) => s.projects.find((p) => p.id === wantedId));
-
-  useEffect(() => {
-    void useProjectStore.getState().load();
-    void useAssetStore.getState().load();
-  }, []);
+  const assetsLoaded = useAssetStore((s) => s.loaded);
+  const error = useProjectDataError();
+  useLoadProjectData();
 
   useEffect(() => {
     if (!project) return;
@@ -74,7 +86,9 @@ function useWorkspaceProject() {
     if (!linkedId) router.replace(projectRoutes.workspace(project.id));
   }, [project, activeId, linkedId, router]);
 
-  if (!loaded) return { status: 'loading' as const };
+  if (error) return { status: 'error' as const, error };
+  // Panels show assets, so wait for them too (an empty board would look like data loss).
+  if (!loaded || !assetsLoaded) return { status: 'loading' as const };
   if (project) return { status: 'ready' as const, project };
   return { status: linkedId ? ('missing' as const) : ('none' as const) };
 }
@@ -96,28 +110,41 @@ export function Workspace() {
   }, []);
 
   const ready = current.status === 'ready' && hydrated;
+  // Small screens get one panel at a time; layouts (and their menus) are for the dock.
+  const compact = useMediaQuery(COMPACT_WORKSPACE_QUERY);
 
   return (
     <DockContext.Provider value={dock}>
       <SectionHeader
         title={SECTION_TEXT.workspace.title}
+        hideTitleOnPhone={current.status === 'ready'}
         leading={current.status === 'ready' ? <ProjectSwitcher project={current.project} /> : null}
-        actions={ready ? <WorkspaceToolbar dock={dock} openDialog={setDialog} /> : null}
+        actions={ready && !compact ? <WorkspaceToolbar dock={dock} openDialog={setDialog} /> : null}
       />
+      {current.status === 'error' && (
+        <LoadErrorState message={current.error} onRetry={retryProjectData} />
+      )}
       {(current.status === 'none' || current.status === 'missing') && (
         <WorkspaceEmpty reason={current.status} onNewProject={() => setCreating(true)} />
       )}
+      {(current.status === 'loading' || (current.status === 'ready' && !hydrated)) && (
+        <WorkspaceSkeleton />
+      )}
       {ready && (
         <WorkspaceProjectContext.Provider value={current.project}>
-          <div className="relative min-h-0 flex-1 bg-bg">
-            <DockviewReact
-              components={PANEL_COMPONENTS}
-              watermarkComponent={DockWatermark}
-              onReady={dock.onReady}
-              theme={DOCK_THEME}
-              getTabContextMenuItems={tabContextMenu}
-            />
-          </div>
+          {compact ? (
+            <CompactWorkspace />
+          ) : (
+            <div className="relative min-h-0 flex-1 bg-bg" data-workspace="dock">
+              <DockviewReact
+                components={PANEL_COMPONENTS}
+                watermarkComponent={DockWatermark}
+                onReady={dock.onReady}
+                theme={DOCK_THEME}
+                getTabContextMenuItems={tabContextMenu}
+              />
+            </div>
+          )}
         </WorkspaceProjectContext.Provider>
       )}
       <PresetDialogs dialog={dialog} onClose={() => setDialog(null)} dock={dock} />

@@ -10,7 +10,7 @@ import { cn } from '@/lib/cn';
 const CONTROL_CLASSES = cn(
   'w-full rounded-input border bg-surface-raised px-3 text-sm text-fg',
   'placeholder:text-fg-faint transition-colors duration-fast',
-  'hover:border-line-strong focus-visible:border-accent focus-visible:outline-none',
+  'hover:border-line-strong focus-visible:border-accent focus-visible:outline-offset-0',
   'disabled:opacity-50',
 );
 

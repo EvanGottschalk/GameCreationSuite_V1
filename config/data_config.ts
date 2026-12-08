@@ -58,6 +58,17 @@ export type SyncedDocumentName = (typeof SYNCED_DOCUMENTS)[number];
 export const DOCUMENT_MAX_BYTES = 2 * 1024 * 1024;
 // Changes are saved this long after the last one, so dragging a panel doesn't send every step.
 export const DOCUMENT_SAVE_DEBOUNCE_MS = 400;
+// A save that failed (server or database unreachable) is tried again after this long (ms).
+export const DOCUMENT_SAVE_RETRY_MS = 5000;
+// Toasts for saved state (layouts, settings, generation threads). Each shows once per problem.
+// Used by src/lib/data/serverStorage.ts.
+export const SAVED_STATE_TOAST_TEXT = {
+  loadFailed: 'Couldn’t load your saved layouts and settings',
+  loadFailedBody: 'Defaults are showing, and changes won’t be saved. Reload the page to try again.',
+  saveFailed: 'Couldn’t save your changes',
+  saveFailedBody: 'Trying again in a few seconds. Keep this page open.',
+  saved: 'Changes saved',
+};
 
 // ─── Moving browser data into the database ─────────────────────────────────
 // Phases 3–8 kept projects, assets, and UI state in localStorage. The first time this browser

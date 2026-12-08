@@ -7,6 +7,7 @@ import {
   GENERATION_LIMITS,
   GENERATION_STORAGE_KEY,
   GENERATION_STORAGE_VERSION,
+  GENERATION_TOAST_TEXT,
   generatedAssetName,
   OUTPUT_ASSET_KIND,
   POLL_INTERVAL_MS,
@@ -15,6 +16,7 @@ import {
 import { useAssetStore } from '@/features/assets/assetStore';
 import { useSelectionStore } from '@/features/assets/selectionStore';
 import { deleteFile, fileUrl, probeMediaUrl } from '@/lib/files/fileClient';
+import { withUndo } from '@/lib/undo';
 import {
   checkGeneration,
   submitGeneration,
@@ -61,8 +63,11 @@ interface GenerationState {
     /** `label` names an untitled result: "New <label>" (its category, promo type, or copy kind). */
     options: { label: string | null; onReferenceBoard: boolean },
   ) => Promise<Asset | null>;
-  /** Removes an entry; its file is deleted unless it was saved. */
-  discard: (jobId: string) => Promise<void>;
+  /**
+   * Removes an entry, with an Undo toast. Its file is deleted (unless it was saved) when the toast
+   * closes.
+   */
+  discard: (jobId: string) => void;
   /** Removes a project's thread and its unsaved files (when the project is deleted). */
   removeProject: (projectId: string) => Promise<void>;
 }
@@ -266,11 +271,26 @@ export const useGenerationStore = create<GenerationState>()(
           return asset;
         },
 
-        discard: async (jobId) => {
-          const job = get().jobs.find((j) => j.id === jobId);
-          if (!job) return;
-          set((s) => ({ jobs: s.jobs.filter((j) => j.id !== jobId) }));
-          await Promise.all(unsavedFiles([job]).map(deleteFile));
+        discard: (jobId) => {
+          const index = get().jobs.findIndex((j) => j.id === jobId);
+          if (index === -1) return;
+          const job = get().jobs[index];
+          const without = (jobs: GenerationJob[]) => jobs.filter((j) => j.id !== jobId);
+          set((s) => ({ jobs: without(s.jobs) }));
+          withUndo({
+            title: job.savedAssetId
+              ? GENERATION_TOAST_TEXT.removed
+              : GENERATION_TOAST_TEXT.discarded,
+            undo: () =>
+              set((s) => {
+                const jobs = without(s.jobs);
+                jobs.splice(Math.min(index, jobs.length), 0, job);
+                return { jobs };
+              }),
+            commit: async () => {
+              await Promise.all(unsavedFiles([job]).map(deleteFile));
+            },
+          });
         },
 
         removeProject: async (projectId) => {

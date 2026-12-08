@@ -61,7 +61,7 @@ export function ExportSection({
   const colorId = useId();
 
   useEffect(() => {
-    void useAssetStore.getState().load();
+    useAssetStore.getState().ensureLoaded();
   }, []);
 
   const images = useMemo(() => assets.filter((a) => a.kind === 'image' && a.file), [assets]);

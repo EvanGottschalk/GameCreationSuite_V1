@@ -35,3 +35,18 @@ export const PANEL_COMPONENTS: Record<PanelId, PanelComponent> = {
   categoryGuide: CategoryGuidePanel,
   devicePreview: DevicePreviewPanel,
 };
+
+const noop = () => {};
+
+/** The same panels outside the dock, for the single-panel view on small screens. */
+export const STANDALONE_PANELS: Record<PanelId, FunctionComponent> = {
+  referenceBoard: ReferenceBoardPanel,
+  generation: function StandaloneGenerationPanel() {
+    return <GenerationPanel clearMode={noop} />;
+  },
+  assetLibrary: AssetLibraryPanel,
+  preview: PreviewPanel,
+  inspector: InspectorPanel,
+  categoryGuide: CategoryGuidePanel,
+  devicePreview: DevicePreviewPanel,
+};

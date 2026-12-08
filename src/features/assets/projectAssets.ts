@@ -1,4 +1,6 @@
+import { PROJECT_TOAST_TEXT } from '@config/projects_config';
 import { useProjectStore } from '@/features/projects/projectStore';
+import { withUndo } from '@/lib/undo';
 import type { Project } from '@/lib/schemas/project';
 import { loadGenerations, useGenerationStore } from '@/features/generation/generationStore';
 import { useAssetStore } from './assetStore';
@@ -22,8 +24,32 @@ export async function duplicateProjectWithAssets(id: string, name: string): Prom
  * other project still uses.
  */
 export async function deleteProjectWithAssets(id: string): Promise<void> {
-  await Promise.all([useAssetStore.getState().load(), loadGenerations()]);
+  // First, so it's sent even if this starts as the page closes: the server deletes the project's
+  // assets and unused files with it. The rest tidies this page's caches and the thread's files.
   await useProjectStore.getState().remove(id);
+  await Promise.all([useAssetStore.getState().load(), loadGenerations()]);
   await useAssetStore.getState().removeProjectAssets(id);
   await useGenerationStore.getState().removeProject(id);
+}
+
+/**
+ * Deletes a project with an Undo toast: it leaves the list now, and is deleted (with its assets,
+ * thread, and files) when the toast closes, unless the user chooses Undo.
+ */
+export function deleteProjectWithUndo(project: Project) {
+  const index = useProjectStore.getState().projects.findIndex((p) => p.id === project.id);
+  if (index === -1) return;
+  const without = (projects: Project[]) => projects.filter((p) => p.id !== project.id);
+  useProjectStore.setState((s) => ({ projects: without(s.projects) }));
+  withUndo({
+    title: PROJECT_TOAST_TEXT.deleted,
+    body: project.name,
+    undo: () =>
+      useProjectStore.setState((s) => {
+        const projects = without(s.projects);
+        projects.splice(Math.min(index, projects.length), 0, project);
+        return { projects };
+      }),
+    commit: () => deleteProjectWithAssets(project.id),
+  });
 }

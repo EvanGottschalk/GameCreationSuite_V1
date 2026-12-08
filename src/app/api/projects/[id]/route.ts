@@ -25,10 +25,19 @@ export function PATCH(request: Request, context: Context) {
   });
 }
 
-/** DELETE /api/projects/<id> → 204. Its assets and game manifest go with it. */
+/**
+ * DELETE /api/projects/<id> → 204. Its assets and game manifest go with it, and so do its files
+ * that no other asset uses. All in this one request, so a delete that starts as the page closes
+ * (Undo window, Phase 10) still finishes.
+ */
 export function DELETE(request: Request, context: Context) {
-  return handle(request, async ({ projects }) => {
-    await projects.remove((await context.params).id);
+  return handle(request, async ({ projects, assets, storage }) => {
+    const id = (await context.params).id;
+    const keys = await assets.projectFileKeys(id);
+    await projects.remove(id);
+    for (const key of keys) {
+      if (!(await assets.isFileUsed(key))) await storage.remove(key);
+    }
     return new NextResponse(null, { status: 204 });
   });
 }

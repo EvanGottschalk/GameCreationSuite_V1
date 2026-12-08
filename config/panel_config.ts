@@ -188,6 +188,23 @@ export const TAB_CONTEXT_MENU: BuiltInContextMenuItem[] = [
   'close',
 ];
 
+// ─── Small screens (Phase 10) ──────────────────────────────────────────────────
+// Below this width the dock is replaced by one panel at a time with a tab strip, because docking
+// isn't practical on phones and narrow tablets. Matched with window.matchMedia.
+export const COMPACT_WORKSPACE_QUERY = '(max-width: 1023.98px)';
+// Tab order of the single-panel view: the generate loop first, then review, then the rest.
+export const COMPACT_PANEL_ORDER: readonly PanelId[] = [
+  'referenceBoard',
+  'generation',
+  'preview',
+  'assetLibrary',
+  'inspector',
+  'devicePreview',
+  'categoryGuide',
+];
+// Panel shown first in the single-panel view (until the user picks another; remembered per browser).
+export const COMPACT_DEFAULT_PANEL: PanelId = 'generation';
+
 // ─── Persistence ───────────────────────────────────────────────────────────────
 // Saved-state name for the current layout and user presets (in the database since Phase 9).
 export const WORKSPACE_STORAGE_KEY = 'gcs-workspace';
@@ -225,6 +242,12 @@ export const DOCK_UNITLESS = {
   overlayZIndex: 40, // Drag overlays and floating panels; below menus (z-50) and dialogs
   draggingOpacity: 0.6, // Opacity of a floating panel while it is dragged
 };
+// dockview's own class names, for keyboard focus moves (src/components/shell/useRegionCycling.ts):
+// each panel group, and the group's focusable tab (dockview keeps one tab per group at tabindex 0).
+export const DOCK_DOM = {
+  group: '.dv-groupview',
+  focusableTab: '.dv-tab[tabindex="0"]',
+};
 // The dockview theme. Its class is styled in src/app/globals.css (.gcs-dock) from --gcs-* tokens.
 export const DOCK_THEME: DockviewTheme = {
   name: 'gcs',
@@ -260,6 +283,8 @@ export const WORKSPACE_TEXT = {
   emptyAction: 'Reset layout',
   // Placeholder panel footer.
   placeholderNote: 'Placeholder',
+  // Single-panel view on small screens.
+  compactTabsLabel: 'Panels',
 };
 
 export const PRESET_DIALOG_TEXT = {

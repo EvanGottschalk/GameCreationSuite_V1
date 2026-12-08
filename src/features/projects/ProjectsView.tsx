@@ -1,35 +1,56 @@
 'use client';
 
 import { FolderKanban, LayoutGrid, List, Plus, Search, SearchX } from 'lucide-react';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import {
   DEFAULT_PROJECT_SORT,
   DEFAULT_PROJECT_VIEW,
   PROJECT_SORTS,
+  PROJECTS_SKELETON_CARDS,
   PROJECTS_TEXT,
   type ProjectSortId,
   type ProjectViewMode,
 } from '@config/projects_config';
 import { EmptyState } from '@/components/shell/EmptyState';
+import { LoadErrorState } from '@/components/shell/LoadErrorState';
 import { SectionHeader } from '@/components/shell/SectionHeader';
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { IconButton } from '@/components/ui/IconButton';
-import { useAssetStore } from '@/features/assets/assetStore';
+import { Skeleton, SkeletonGroup } from '@/components/ui/Skeleton';
 import { cn } from '@/lib/cn';
 import type { Project } from '@/lib/schemas/project';
 import { CreateProjectDialog } from './CreateProjectDialog';
 import { DeleteProjectDialog } from './DeleteProjectDialog';
 import { ProjectCard } from './ProjectCard';
+import { retryProjectData, useLoadProjectData, useProjectDataError } from './projectData';
 import { queryProjects } from './projectQuery';
 import { useProjectStore } from './projectStore';
+
+/** Placeholder cards while the project list loads. */
+function ProjectsSkeleton() {
+  return (
+    <SkeletonGroup className="mx-auto grid w-full max-w-7xl grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] content-start gap-4 p-5">
+      {Array.from({ length: PROJECTS_SKELETON_CARDS }, (_, i) => (
+        <div key={i} className="overflow-hidden rounded-panel border border-line bg-surface">
+          <Skeleton className="aspect-[16/10] w-full rounded-none" />
+          <div className="flex flex-col gap-2.5 p-4">
+            <Skeleton className="h-5 w-2/3" />
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-6 w-24" />
+          </div>
+        </div>
+      ))}
+    </SkeletonGroup>
+  );
+}
 
 const text = PROJECTS_TEXT;
 
 const CONTROL = cn(
   'h-8 rounded-input border border-line bg-surface-raised text-sm text-fg',
   'transition-colors duration-fast hover:border-line-strong focus-visible:border-accent',
-  'focus-visible:outline-none',
+  'focus-visible:outline-offset-0',
 );
 
 /** The Projects section: toolbar (search, sort, archived, view) and the project grid or list. */
@@ -43,10 +64,8 @@ export function ProjectsView() {
   const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState<Project | null>(null);
 
-  useEffect(() => {
-    void useProjectStore.getState().load();
-    void useAssetStore.getState().load();
-  }, []);
+  useLoadProjectData();
+  const loadError = useProjectDataError();
 
   const visible = useMemo(
     () => queryProjects(projects, { search, sort, showArchived }),
@@ -65,7 +84,11 @@ export function ProjectsView() {
   );
 
   let body: ReactNode = null;
-  if (loaded && projects.length === 0) {
+  if (loadError) {
+    body = <LoadErrorState message={loadError} onRetry={retryProjectData} />;
+  } else if (!loaded) {
+    body = <ProjectsSkeleton />;
+  } else if (projects.length === 0) {
     body = (
       <EmptyState
         icon={<FolderKanban size={20} aria-hidden />}
@@ -74,7 +97,7 @@ export function ProjectsView() {
         actions={newButton('md')}
       />
     );
-  } else if (loaded && visible.length === 0) {
+  } else if (visible.length === 0) {
     body = (
       <EmptyState
         icon={<SearchX size={20} aria-hidden />}
@@ -85,7 +108,7 @@ export function ProjectsView() {
         }
       />
     );
-  } else if (loaded) {
+  } else {
     body = (
       <ul
         aria-label={text.listLabel}
@@ -111,7 +134,7 @@ export function ProjectsView() {
   return (
     <>
       <SectionHeader title={text.title} actions={newButton('sm')} />
-      {loaded && projects.length > 0 && (
+      {loaded && !loadError && projects.length > 0 && (
         <div
           role="group"
           aria-label={text.toolbarLabel}

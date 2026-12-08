@@ -45,6 +45,8 @@ import type {
 import { handleGenerate, handleJobStatus } from '@/lib/server/generation/handlers';
 import { isAllowedOutputUrl, saveOutput } from '@/lib/server/generation/outputs';
 import type { StorageService } from '@/lib/server/storage/StorageService';
+import { commitPendingChanges } from '@/lib/undo';
+import { useToastStore } from '@/stores/toastStore';
 
 const JOB = '123e4567-e89b-42d3-a456-426614174000';
 const model = (id: string) => findModel(id)!;
@@ -992,8 +994,10 @@ describe('generation store', () => {
     );
     expect(useAssetStore.getState().assets).toHaveLength(1);
 
-    // Removing a saved entry keeps its file; discarding an unsaved one deletes it.
-    await store.discard(job.id);
+    // Removing a saved entry keeps its file; discarding an unsaved one deletes it once the
+    // Undo window closes.
+    store.discard(job.id);
+    await commitPendingChanges();
     expect(calls.filter((c) => c.startsWith('DELETE'))).toHaveLength(0);
     const second = await store.start({
       projectId: 'p1',
@@ -1002,7 +1006,15 @@ describe('generation store', () => {
       inputAssetIds: [],
     });
     await store.poll(second.id);
-    await store.discard(second.id);
+    // Undo puts the entry back and deletes nothing.
+    store.discard(second.id);
+    expect(useGenerationStore.getState().jobs.map((j) => j.id)).not.toContain(second.id);
+    useToastStore.getState().act(useToastStore.getState().toasts.at(-1)!.id);
+    expect(useGenerationStore.getState().jobs.map((j) => j.id)).toContain(second.id);
+    expect(calls.filter((c) => c.startsWith('DELETE'))).toHaveLength(0);
+    store.discard(second.id);
+    expect(calls.filter((c) => c.startsWith('DELETE'))).toHaveLength(0);
+    await commitPendingChanges();
     expect(calls.filter((c) => c.startsWith('DELETE'))).toEqual([
       `DELETE /api/files/p1/${JOB}.png`,
     ]);

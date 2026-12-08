@@ -42,6 +42,12 @@ interface LayoutState {
   updateUserPreset: (id: string, layout: SerializedDockview) => void;
   renameUserPreset: (id: string, name: string) => void;
   deleteUserPreset: (id: string) => void;
+  /** Puts a deleted preset back (Undo): same place in the list, default and active if it was. */
+  restoreUserPreset: (
+    preset: UserPreset,
+    index: number,
+    was: { default: boolean; active: boolean },
+  ) => void;
   setDefaultPreset: (id: string) => void;
   /** Deletes every user preset and the saved layout; the next Workspace visit loads the factory preset. */
   resetAll: () => void;
@@ -143,6 +149,24 @@ export const useLayoutStore = create<LayoutState>()(
             activePresetId: wasActive ? defaultPresetId : s.activePresetId,
             modified: wasActive ? true : s.modified,
           };
+        }),
+
+      restoreUserPreset: (preset, index, was) =>
+        set((s) => {
+          if (s.userPresets.some((p) => p.id === preset.id)) return {};
+          const userPresets = [...s.userPresets];
+          userPresets.splice(Math.min(index, userPresets.length), 0, preset);
+          const patch: Partial<LayoutState> = { userPresets };
+          if (was.default) patch.defaultPresetId = preset.id;
+          if (was.active) {
+            const signature = layoutSignature(preset.layout);
+            patch.activePresetId = preset.id;
+            patch.presetSignature = signature;
+            patch.modified = s.currentLayout
+              ? layoutSignature(s.currentLayout) !== signature
+              : false;
+          }
+          return patch;
         }),
 
       setDefaultPreset: (id) => set({ defaultPresetId: id }),

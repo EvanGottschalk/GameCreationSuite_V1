@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { ASSET_TOAST_TEXT, UPLOAD_CONCURRENCY } from '@config/assets_config';
+import { DATA_ERRORS } from '@config/data_config';
 import { uploadKindFor } from '@/lib/files/fileKeys';
 import { deleteFile, probeMedia, uploadFile } from '@/lib/files/fileClient';
 import type { AssetRepository } from '@/lib/repositories/AssetRepository';
@@ -12,6 +13,7 @@ import {
   type NewAsset,
 } from '@/lib/schemas/asset';
 import { useProjectStore } from '@/features/projects/projectStore';
+import { withUndo } from '@/lib/undo';
 import { toast } from '@/stores/toastStore';
 import { copyInputs, unusedFileKeys } from './assetQuery';
 import { useSelectionStore } from './selectionStore';
@@ -33,9 +35,16 @@ interface AssetState {
   /** Every asset in every project (single-user, so the whole set is small). */
   assets: Asset[];
   loaded: boolean;
+  /** Why the last load failed (shown with a Try again button), or null. */
+  error: string | null;
 
-  /** Reads all assets once (later calls are no-ops unless `force`). Also restores selections. */
+  /**
+   * Reads all assets once (later calls are no-ops unless `force`). Also restores selections.
+   * Rejects if it can't.
+   */
   load: (force?: boolean) => Promise<void>;
+  /** `load` for pages: never rejects; a failure shows through `error`. */
+  ensureLoaded: (force?: boolean) => void;
   addNote: (input: NoteInput) => Promise<Asset>;
   /** Uploads files one by one. Each success becomes an asset on the Reference Board. */
   uploadFiles: (
@@ -46,6 +55,11 @@ interface AssetState {
   update: (id: string, patch: AssetPatch) => Promise<Asset>;
   /** Deletes assets, files no other asset uses, their ticks, and a project cover pointing at them. */
   remove: (ids: string[]) => Promise<void>;
+  /**
+   * Deletes assets with an Undo toast: they disappear now and are deleted (`remove`) when the
+   * toast closes, unless the user chooses Undo.
+   */
+  removeWithUndo: (ids: string[], title: string, body?: string) => void;
   /** Deletes every asset of a project (when the project is deleted). */
   removeProjectAssets: (projectId: string) => Promise<void>;
   /** Copies a project's assets into another project. Returns old id → new id. */
@@ -61,6 +75,33 @@ export function setAssetRepository(next: AssetRepository) {
 }
 
 let loading: Promise<void> | null = null;
+
+// Assets deleted with Undo whose window is still open: hidden from the cache, not yet deleted.
+// Their files count as in use, so deleting a neighbour never removes a file Undo would need.
+const awaitingUndo = new Map<string, Asset>();
+
+/**
+ * Deletes assets on the server, then their ticks, a project cover pointing at them, and files
+ * nothing else uses. Works from the list given (the assets may already be hidden from view).
+ */
+async function purge(removed: Asset[]): Promise<void> {
+  if (!removed.length) return;
+  const ids = removed.map((a) => a.id);
+  const drop = new Set(ids);
+  await repository.remove(ids);
+  const remaining = useAssetStore.getState().assets.filter((a) => !drop.has(a.id));
+  useAssetStore.setState({ assets: remaining });
+  useSelectionStore.getState().forget(ids);
+  // A deleted cover image leaves the project with its monogram again.
+  const projects = useProjectStore.getState();
+  for (const project of projects.projects) {
+    if (project.coverAssetId && drop.has(project.coverAssetId)) {
+      await projects.update(project.id, { coverAssetId: null });
+    }
+  }
+  const stillNeeded = [...remaining, ...[...awaitingUndo.values()].filter((a) => !drop.has(a.id))];
+  await Promise.all(unusedFileKeys(removed, stillNeeded).map(deleteFile));
+}
 
 /**
  * Runs `task` on every item with at most `limit` running at once. Returns one promise per item,
@@ -99,12 +140,21 @@ function inBatches<T, R>(items: T[], limit: number, task: (item: T) => Promise<R
 export const useAssetStore = create<AssetState>()((set, get) => ({
   assets: [],
   loaded: false,
+  error: null,
 
   load: (force = false) => {
     if (get().loaded && !force) return Promise.resolve();
     loading ??= (async () => {
-      await useSelectionStore.persist.rehydrate();
-      const { assets, skipped } = await repository.list();
+      if (get().error) set({ error: null });
+      let list: Awaited<ReturnType<AssetRepository['list']>>;
+      try {
+        await useSelectionStore.persist.rehydrate();
+        list = await repository.list();
+      } catch (error) {
+        set({ error: (error as Error).message || DATA_ERRORS.unavailable });
+        throw error;
+      }
+      const { assets, skipped } = list;
       set({ assets, loaded: true });
       if (skipped > 0) {
         toast({
@@ -117,6 +167,12 @@ export const useAssetStore = create<AssetState>()((set, get) => ({
       loading = null;
     });
     return loading;
+  },
+
+  ensureLoaded: (force = false) => {
+    get()
+      .load(force)
+      .catch(() => undefined);
   },
 
   addNote: async ({ projectId, title, text, categoryId, tags }) => {
@@ -186,20 +242,38 @@ export const useAssetStore = create<AssetState>()((set, get) => ({
 
   remove: async (ids) => {
     const drop = new Set(ids);
-    const removed = get().assets.filter((a) => drop.has(a.id));
-    if (!removed.length) return;
-    await repository.remove(ids);
-    const remaining = get().assets.filter((a) => !drop.has(a.id));
-    set({ assets: remaining });
-    useSelectionStore.getState().forget(ids);
-    // A deleted cover image leaves the project with its monogram again.
-    const projects = useProjectStore.getState();
-    for (const project of projects.projects) {
-      if (project.coverAssetId && drop.has(project.coverAssetId)) {
-        await projects.update(project.id, { coverAssetId: null });
-      }
-    }
-    await Promise.all(unusedFileKeys(removed, remaining).map(deleteFile));
+    await purge(get().assets.filter((a) => drop.has(a.id)));
+  },
+
+  removeWithUndo: (ids, title, body) => {
+    const drop = new Set(ids);
+    // Remember where each one was, so Undo puts them back in the same order.
+    const hidden = get()
+      .assets.map((asset, index) => ({ asset, index }))
+      .filter(({ asset }) => drop.has(asset.id));
+    if (!hidden.length) return;
+    const removed = hidden.map((h) => h.asset);
+    removed.forEach((a) => awaitingUndo.set(a.id, a));
+    set((s) => ({ assets: s.assets.filter((a) => !drop.has(a.id)) }));
+    withUndo({
+      title,
+      body,
+      undo: () => {
+        ids.forEach((id) => awaitingUndo.delete(id));
+        set((s) => {
+          const assets = s.assets.filter((a) => !drop.has(a.id));
+          for (const { asset, index } of hidden) assets.splice(index, 0, asset);
+          return { assets };
+        });
+      },
+      commit: async () => {
+        try {
+          await purge(removed);
+        } finally {
+          ids.forEach((id) => awaitingUndo.delete(id));
+        }
+      },
+    });
   },
 
   removeProjectAssets: async (projectId) => {

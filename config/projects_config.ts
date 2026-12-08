@@ -28,6 +28,8 @@ export const DEFAULT_PROJECT_SORT: ProjectSortId = 'updated';
 
 export type ProjectViewMode = 'grid' | 'list';
 export const DEFAULT_PROJECT_VIEW: ProjectViewMode = 'grid';
+// Placeholder cards shown while the project list loads (Phase 10).
+export const PROJECTS_SKELETON_CARDS = 6;
 
 // Locale for "Edited 3 hours ago".
 export const DATE_LOCALE = 'en';
@@ -71,7 +73,7 @@ export const PROJECTS_TEXT = {
 
 export const DELETE_PROJECT_TEXT = {
   title: (name: string) => `Delete “${name}”?`,
-  body: 'This removes the project, its settings, and all of its assets and files. You can’t undo this.',
+  body: 'This removes the project, its settings, and all of its assets and files. You can undo this for a few seconds.',
   confirm: 'Delete project',
   cancel: 'Keep project',
 };

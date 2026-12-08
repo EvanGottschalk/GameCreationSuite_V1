@@ -196,8 +196,8 @@ export function Menu({ trigger, label, entries, align = 'start', iconTrigger = f
                 }}
                 className={cn(
                   'flex w-full items-start gap-2.5 rounded-control px-2.5 py-1.5 text-left text-sm',
-                  'text-fg transition-colors duration-fast outline-none',
-                  'hover:bg-surface-raised focus-visible:bg-surface-raised',
+                  'text-fg transition-colors duration-fast',
+                  'hover:bg-surface-raised focus-visible:bg-surface-raised focus-visible:-outline-offset-2',
                   'disabled:pointer-events-none disabled:text-fg-faint',
                 )}
               >

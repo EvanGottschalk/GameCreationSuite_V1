@@ -1,6 +1,12 @@
 import { createJSONStorage, type StateStorage } from 'zustand/middleware';
-import { DOCUMENT_SAVE_DEBOUNCE_MS, stateRoute } from '@config/data_config';
-import { apiJson } from './apiClient';
+import {
+  DOCUMENT_SAVE_DEBOUNCE_MS,
+  DOCUMENT_SAVE_RETRY_MS,
+  SAVED_STATE_TOAST_TEXT,
+  stateRoute,
+} from '@config/data_config';
+import { toast } from '@/stores/toastStore';
+import { ApiError, apiJson } from './apiClient';
 import { ensureLocalImport } from './localImport';
 
 /**
@@ -12,11 +18,23 @@ import { ensureLocalImport } from './localImport';
  */
 export function createServerStateStorage(
   debounceMs = DOCUMENT_SAVE_DEBOUNCE_MS,
+  retryMs = DOCUMENT_SAVE_RETRY_MS,
 ): StateStorage & { flush(): Promise<void> } {
   const loaded = new Set<string>();
   const lastSaved = new Map<string, string>();
   const pending = new Map<string, string>();
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
+  // Documents whose last save failed. The user hears about it once, and again when it recovers.
+  const failing = new Set<string>();
+  let loadFailureShown = false;
+
+  function schedule(name: string, delay: number) {
+    clearTimeout(timers.get(name));
+    timers.set(
+      name,
+      setTimeout(() => void send(name), delay),
+    );
+  }
 
   async function send(name: string, keepalive = false): Promise<void> {
     clearTimeout(timers.get(name));
@@ -34,9 +52,29 @@ export function createServerStateStorage(
         body: `{"data":${value}}`,
         keepalive,
       });
-    } catch {
+      if (failing.delete(name) && failing.size === 0) {
+        toast({ title: SAVED_STATE_TOAST_TEXT.saved, tone: 'success' });
+      }
+    } catch (error) {
       // Not saved: forget it was, so the next change sends the whole state again.
       lastSaved.delete(name);
+      // The server refused this value (e.g. too large): sending it again won't help.
+      const refused = error instanceof ApiError && error.status >= 400 && error.status < 500;
+      if (refused) {
+        toast({ title: SAVED_STATE_TOAST_TEXT.saveFailed, body: error.message, tone: 'danger' });
+        return;
+      }
+      // Unreachable: try again later, unless a newer change is already waiting.
+      if (!pending.has(name)) pending.set(name, value);
+      if (!timers.has(name)) schedule(name, retryMs);
+      if (failing.size === 0) {
+        toast({
+          title: SAVED_STATE_TOAST_TEXT.saveFailed,
+          body: SAVED_STATE_TOAST_TEXT.saveFailedBody,
+          tone: 'danger',
+        });
+      }
+      failing.add(name);
     }
   }
 
@@ -53,8 +91,22 @@ export function createServerStateStorage(
   return {
     async getItem(name) {
       if (typeof window === 'undefined') return null;
-      await ensureLocalImport();
-      const { data } = await apiJson<{ data: unknown }>(stateRoute(name));
+      let data: unknown;
+      try {
+        await ensureLocalImport();
+        ({ data } = await apiJson<{ data: unknown }>(stateRoute(name)));
+      } catch (error) {
+        // The store keeps its defaults and never saves over the database (see above).
+        if (!loadFailureShown) {
+          loadFailureShown = true;
+          toast({
+            title: SAVED_STATE_TOAST_TEXT.loadFailed,
+            body: SAVED_STATE_TOAST_TEXT.loadFailedBody,
+            tone: 'danger',
+          });
+        }
+        throw error;
+      }
       const value = data === null || data === undefined ? null : JSON.stringify(data);
       loaded.add(name);
       if (value !== null) lastSaved.set(name, value);
@@ -64,11 +116,7 @@ export function createServerStateStorage(
     setItem(name, value) {
       if (!loaded.has(name)) return;
       pending.set(name, value);
-      clearTimeout(timers.get(name));
-      timers.set(
-        name,
-        setTimeout(() => void send(name), debounceMs),
-      );
+      schedule(name, debounceMs);
     },
 
     async removeItem(name) {

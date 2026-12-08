@@ -18,6 +18,8 @@ import {
 } from '@config/projects_config';
 import { PROJECT_SETTINGS_TAB_PARAM, projectRoutes, ROUTES } from '@config/routes_config';
 import { EmptyState } from '@/components/shell/EmptyState';
+import { LoadErrorState } from '@/components/shell/LoadErrorState';
+import { Skeleton, SkeletonGroup } from '@/components/ui/Skeleton';
 import { SectionHeader } from '@/components/shell/SectionHeader';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { ChoiceCards } from '@/components/ui/ChoiceCards';
@@ -303,9 +305,10 @@ function SettingsForm({ project }: { project: Project }) {
 export function ProjectSettingsView({ id }: { id: string }) {
   const loaded = useProjectStore((s) => s.loaded);
   const project = useProjectStore((s) => s.projects.find((p) => p.id === id));
+  const loadError = useProjectStore((s) => s.error);
 
   useEffect(() => {
-    void useProjectStore.getState().load();
+    useProjectStore.getState().ensureLoaded();
   }, []);
 
   return (
@@ -323,6 +326,15 @@ export function ProjectSettingsView({ id }: { id: string }) {
           )
         }
       />
+      {loadError && !project && (
+        <LoadErrorState message={loadError} onRetry={() => useProjectStore.getState().load()} />
+      )}
+      {!loaded && !loadError && (
+        <SkeletonGroup className="flex flex-1 flex-col gap-4 bg-bg p-5">
+          <Skeleton className="h-9 w-80 max-w-full" />
+          <Skeleton className="h-64 w-full max-w-3xl" />
+        </SkeletonGroup>
+      )}
       {loaded && !project && (
         <div className="flex flex-1 bg-bg">
           <EmptyState

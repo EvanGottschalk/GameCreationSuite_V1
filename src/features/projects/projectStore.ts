@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { DATA_ERRORS } from '@config/data_config';
 import { ACTIVE_PROJECT_STORAGE_KEY, PROJECT_TOAST_TEXT } from '@config/projects_config';
 import type { ProjectRepository } from '@/lib/repositories/ProjectRepository';
 import { projectRepository } from '@/lib/repositories/apiProjectRepository';
@@ -13,8 +14,13 @@ interface ProjectState {
   /** Last project opened in the Workspace (persisted). */
   activeProjectId: string | null;
 
-  /** Reads the list (once; later calls are no-ops unless `force`). */
+  /** Why the last load failed (shown with a Try again button), or null. */
+  error: string | null;
+
+  /** Reads the list (once; later calls are no-ops unless `force`). Rejects if it can't. */
   load: (force?: boolean) => Promise<void>;
+  /** `load` for pages: never rejects; a failure shows through `error`. */
+  ensureLoaded: (force?: boolean) => void;
   create: (input: NewProject) => Promise<Project>;
   update: (id: string, patch: ProjectPatch) => Promise<Project>;
   duplicate: (id: string, name: string) => Promise<Project>;
@@ -42,13 +48,24 @@ export const useProjectStore = create<ProjectState>()(
     (set, get) => ({
       projects: [],
       loaded: false,
+      error: null,
       activeProjectId: null,
 
       load: (force = false) => {
         if (get().loaded && !force) return Promise.resolve();
         loading ??= (async () => {
-          await useProjectStore.persist.rehydrate();
-          const { projects, skipped } = await repository.list();
+          let list: Awaited<ReturnType<ProjectRepository['list']>>;
+          try {
+            // Read the saved active project before any `set`: persist writes on every change,
+            // so an earlier one would overwrite it with the default (null).
+            await useProjectStore.persist.rehydrate();
+            if (get().error) set({ error: null });
+            list = await repository.list();
+          } catch (error) {
+            set({ error: (error as Error).message || DATA_ERRORS.unavailable });
+            throw error;
+          }
+          const { projects, skipped } = list;
           set({ projects, loaded: true });
           if (skipped > 0) {
             toast({
@@ -61,6 +78,12 @@ export const useProjectStore = create<ProjectState>()(
           loading = null;
         });
         return loading;
+      },
+
+      ensureLoaded: (force = false) => {
+        get()
+          .load(force)
+          .catch(() => undefined);
       },
 
       create: async (input) => {
