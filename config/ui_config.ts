@@ -45,7 +45,6 @@ export const NAV_RAIL_TEXT = {
 export const THEME_SWITCHER_TEXT = {
   groupLabel: 'Color theme',
   options: {
-    system: 'Match system',
     light: 'Light',
     dark: 'Dark',
   },

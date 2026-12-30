@@ -169,6 +169,8 @@ export const ACCESS_OPEN_PREFIXES = [
   UNLOCK_API_ROUTE,
   '/_next/',
   '/favicon',
+  '/icon', // Tab icon (src/app/icon.tsx)
+  '/apple-icon', // Home-screen icon (src/app/apple-icon.tsx)
   '/game-runtime/',
 ];
 export const UNLOCK_TEXT = {

@@ -10,14 +10,13 @@
 export const THEME_MODES = ['light', 'dark'] as const; // Concrete themes applied via data-theme on <html>
 export type ThemeMode = (typeof THEME_MODES)[number];
 
-export const THEME_PREFERENCES = ['system', 'light', 'dark'] as const; // What the user can pick
+// What the user can pick (Settings → Appearance and the NavRail switcher). A saved choice that
+// isn't listed (e.g. the removed "Match system") falls back to the default.
+export const THEME_PREFERENCES = ['light', 'dark'] as const satisfies readonly ThemeMode[];
 export type ThemePreference = (typeof THEME_PREFERENCES)[number];
 
-export const DEFAULT_THEME_PREFERENCE: ThemePreference = 'system'; // Used by src/stores/uiStore.ts
-export const FALLBACK_THEME_MODE: ThemeMode = 'dark'; // Used if system preference can't be read
-
-// Media query that decides "Match system". Used by themeInitScript.ts and UiSync.tsx.
-export const SYSTEM_LIGHT_QUERY = '(prefers-color-scheme: light)';
+export const DEFAULT_THEME_PREFERENCE: ThemePreference = 'dark'; // Used by uiStore.ts and themeInitScript.ts
+export const FALLBACK_THEME_MODE: ThemeMode = 'dark'; // The :root colors before the pre-paint script runs
 
 // localStorage key for persisted UI state (theme, accent intensity, density, nav collapsed). Used by src/stores/uiStore.ts and
 // the pre-paint script in src/lib/theme/themeInitScript.ts.

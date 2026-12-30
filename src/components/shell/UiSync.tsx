@@ -6,10 +6,8 @@ import {
   DENSITY_ATTRIBUTE,
   NAV_ATTRIBUTE,
   NAV_COLLAPSED_VALUE,
-  SYSTEM_LIGHT_QUERY,
   THEME_ATTRIBUTE,
 } from '@config/theme_config';
-import { resolveTheme } from '@/lib/theme/resolveTheme';
 import { useUiStore } from '@/stores/uiStore';
 
 /**
@@ -30,16 +28,7 @@ export function UiSync() {
 
   useEffect(() => {
     if (!hydrated) return;
-    const media = window.matchMedia(SYSTEM_LIGHT_QUERY);
-    const apply = () =>
-      document.documentElement.setAttribute(
-        THEME_ATTRIBUTE,
-        resolveTheme(themePreference, media.matches),
-      );
-    apply();
-    if (themePreference !== 'system') return;
-    media.addEventListener('change', apply);
-    return () => media.removeEventListener('change', apply);
+    document.documentElement.setAttribute(THEME_ATTRIBUTE, themePreference);
   }, [hydrated, themePreference]);
 
   useEffect(() => {

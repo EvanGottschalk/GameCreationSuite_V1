@@ -71,7 +71,7 @@ export const APP_SETTINGS_TEXT = {
 
   appearance: {
     themeLabel: 'Theme',
-    themeHelp: 'Match system follows your device setting.',
+    themeHelp: 'Dark or light, for the whole app.',
     accentLabel: 'Accent strength',
     accentHelp: 'How strongly selections, focus rings, and primary buttons stand out.',
     accentGroupLabel: 'Accent strength',

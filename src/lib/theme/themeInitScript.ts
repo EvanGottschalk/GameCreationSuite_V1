@@ -4,11 +4,10 @@ import {
   DEFAULT_DENSITY,
   DEFAULT_THEME_PREFERENCE,
   DENSITY_ATTRIBUTE,
-  FALLBACK_THEME_MODE,
   NAV_ATTRIBUTE,
   NAV_COLLAPSED_VALUE,
-  SYSTEM_LIGHT_QUERY,
   THEME_ATTRIBUTE,
+  THEME_PREFERENCES,
   UI_STORAGE_KEY,
 } from '@config/theme_config';
 
@@ -29,9 +28,9 @@ export function buildThemeInitScript(): string {
     defaultPref: DEFAULT_THEME_PREFERENCE,
     defaultAccent: DEFAULT_ACCENT_INTENSITY,
     defaultDensity: DEFAULT_DENSITY,
-    fallback: FALLBACK_THEME_MODE,
-    lightQuery: SYSTEM_LIGHT_QUERY,
+    themes: THEME_PREFERENCES,
   });
 
-  return `(function(){var c=${config};var d=document.documentElement;var s={};try{s=(JSON.parse(localStorage.getItem(c.key)||'{}').state)||{};}catch(e){}var p=s.themePreference||c.defaultPref;var m=p;if(p==='system'){try{m=window.matchMedia(c.lightQuery).matches?'light':'dark';}catch(e){m=c.fallback;}}d.setAttribute(c.themeAttr,m);d.setAttribute(c.accentAttr,s.accentIntensity||c.defaultAccent);d.setAttribute(c.densityAttr,s.density||c.defaultDensity);if(s.navCollapsed){d.setAttribute(c.navAttr,c.collapsed);}})();`;
+  // A saved theme that's no longer offered (e.g. "system") gets the default, as in uiStore.
+  return `(function(){var c=${config};var d=document.documentElement;var s={};try{s=(JSON.parse(localStorage.getItem(c.key)||'{}').state)||{};}catch(e){}var m=c.themes.indexOf(s.themePreference)<0?c.defaultPref:s.themePreference;d.setAttribute(c.themeAttr,m);d.setAttribute(c.accentAttr,s.accentIntensity||c.defaultAccent);d.setAttribute(c.densityAttr,s.density||c.defaultDensity);if(s.navCollapsed){d.setAttribute(c.navAttr,c.collapsed);}})();`;
 }

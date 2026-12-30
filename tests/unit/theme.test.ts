@@ -1,17 +1,41 @@
 import { describe, expect, it } from 'vitest';
-import { THEME_COLORS, THEME_MODES } from '@config/theme_config';
+import {
+  DEFAULT_THEME_PREFERENCE,
+  THEME_ATTRIBUTE,
+  THEME_COLORS,
+  THEME_MODES,
+  UI_STORAGE_KEY,
+} from '@config/theme_config';
 import { buildThemeCss, CSS_VAR_PREFIX } from '@/lib/theme/buildThemeCss';
-import { resolveTheme } from '@/lib/theme/resolveTheme';
+import { buildThemeInitScript } from '@/lib/theme/themeInitScript';
+import { readPersistedUi } from '@/stores/uiStore';
 
-describe('resolveTheme', () => {
-  it('follows the system setting for "system"', () => {
-    expect(resolveTheme('system', true)).toBe('light');
-    expect(resolveTheme('system', false)).toBe('dark');
+describe('theme choice', () => {
+  it('keeps light and dark, and turns the removed "system" into the default', () => {
+    expect(readPersistedUi({ themePreference: 'light' }).themePreference).toBe('light');
+    expect(readPersistedUi({ themePreference: 'dark' }).themePreference).toBe('dark');
+    expect(readPersistedUi({ themePreference: 'system' }).themePreference).toBe(
+      DEFAULT_THEME_PREFERENCE,
+    );
   });
 
-  it('uses explicit choices as-is', () => {
-    expect(resolveTheme('light', false)).toBe('light');
-    expect(resolveTheme('dark', true)).toBe('dark');
+  // Runs the pre-paint script against a fake <html> and localStorage.
+  const themeBeforePaint = (saved: unknown) => {
+    const attrs: Record<string, string> = {};
+    const fakeDocument = {
+      documentElement: { setAttribute: (k: string, v: string) => (attrs[k] = v) },
+    };
+    const fakeStorage = {
+      getItem: (key: string) => (key === UI_STORAGE_KEY ? JSON.stringify({ state: saved }) : null),
+    };
+    new Function('document', 'localStorage', buildThemeInitScript())(fakeDocument, fakeStorage);
+    return attrs[THEME_ATTRIBUTE];
+  };
+
+  it('applies the same choice before first paint', () => {
+    expect(themeBeforePaint({ themePreference: 'light' })).toBe('light');
+    expect(themeBeforePaint({ themePreference: 'system' })).toBe(DEFAULT_THEME_PREFERENCE);
+    expect(themeBeforePaint({})).toBe(DEFAULT_THEME_PREFERENCE);
   });
 });
 

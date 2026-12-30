@@ -22,7 +22,7 @@
 - **NavRail** (left column, always visible, collapsible) ✅. Items in order: **Workspace**, **Projects**, **Settings**.
   - Top: wordmark ("GameCreationSuite", or "GCS" when compact).
   - Active item: violet tile + a lit green-to-violet **signal bar** on its left edge (the shell's one bold element).
-  - Bottom: compact **theme switcher** (Match system / Light / Dark) and the **collapse toggle**. The collapsed state is remembered across reloads.
+  - Bottom: compact **theme switcher** (Light / Dark) and the **collapse toggle**. The collapsed state is remembered across reloads.
   - Compact mode (icons only, with label bubbles on hover/focus) when collapsed **or** below the `md` breakpoint. The collapse toggle is hidden on small screens.
   - *After V1:* a **Costs & Revenue** item (`/costs-revenue`) will be added to the NavRail. It is not built in V1; see Plan 1 §9.
 - Each section starts with a **SectionHeader** bar (title + right-aligned actions) the same height as the rail's wordmark row.
@@ -82,7 +82,7 @@ NavRail
  │                          └─ Save bar (appears with unsaved changes): Discard · Save changes
  │
  └─ Settings ✅ ────────► /settings[?section=<id>]  (App-wide; tabs; every change saves at once)
-                            ├─ Appearance: Theme (Match system / Light / Dark) · Accent strength
+                            ├─ Appearance: Theme (Light / Dark) · Accent strength
                             │   (Subtle / Standard / Vivid) · Density (Comfortable / Compact) · live Preview ·
                             │   Reset appearance
                             ├─ Workspace: Default layout (select) · Your presets (rename ✎ / delete 🗑 dialogs) ·
@@ -194,6 +194,8 @@ Panels never call each other directly. All connections go through the shared sto
 **Games made with the suite** are fully responsive on both desktop and mobile. Each game has separate mobile and desktop UI profiles, which you can view in the Device Preview panel. See `App Software Architecture.md` §8b.
 
 ## 7. Change Log
+
+- 2026-12-07: The theme choice is Light or Dark (default Dark). "Match system" was removed from the NavRail switcher and Settings → Appearance. The browser tab shows the new logo: a game controller on a violet tile.
 
 - 2026-12-05: Phase 10: single-panel Workspace below 1024px, a bottom nav bar on phones, the skip link, F6 region cycling, stronger focus rings, contrast fixes in the light theme, loading placeholders, "Couldn't load" states with Try again, save-failure toasts, and Undo for deletes and discards (see §6–6b).
 

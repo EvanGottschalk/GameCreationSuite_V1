@@ -1,13 +1,12 @@
 'use client';
 
-import { Monitor, Moon, Sun, type LucideIcon } from 'lucide-react';
+import { Moon, Sun, type LucideIcon } from 'lucide-react';
 import { THEME_PREFERENCES, type ThemePreference } from '@config/theme_config';
 import { THEME_SWITCHER_TEXT } from '@config/ui_config';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { useUiStore } from '@/stores/uiStore';
 
 const ICONS: Record<ThemePreference, LucideIcon> = {
-  system: Monitor,
   light: Sun,
   dark: Moon,
 };
@@ -24,7 +23,7 @@ export interface ThemeSwitcherProps {
   className?: string;
 }
 
-/** Radio group for system / light / dark. */
+/** Radio group for light / dark. */
 export function ThemeSwitcher({ variant = 'compact', className }: ThemeSwitcherProps) {
   const preference = useUiStore((s) => s.themePreference);
   const hydrated = useUiStore((s) => s.hydrated);

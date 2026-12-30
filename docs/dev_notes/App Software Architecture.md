@@ -32,9 +32,13 @@
 1. `config/theme_config.ts` defines color tokens per mode (`light`, `dark`), radii, and motion. `config/ui_config.ts` `SHELL` defines shell sizes.
 2. `src/lib/theme/buildThemeCss.ts` turns them into `--gcs-*` CSS variables: `:root` (shared tokens + fallback mode) and `:root[data-theme="<mode>"]`. `src/app/layout.tsx` injects them as a `<style>` tag in `<head>`.
 3. `src/app/globals.css` maps the variables to Tailwind utilities with `@theme inline` (`bg-surface`, `text-fg-muted`, `rounded-tile`, `w-rail`, `h-topbar`, …). Tailwind's default palette is removed (`--color-*: initial`), so **only config colors can be used**.
-4. **No flash on load:** `src/lib/theme/themeInitScript.ts` runs inline before paint. It reads `localStorage['gcs-ui']`, resolves "system" with `matchMedia`, and sets `data-theme` (and `data-nav` if the rail is collapsed) on `<html>`.
-5. `src/components/shell/UiSync.tsx` rehydrates the store after mount and keeps the attributes in sync from then on, including live OS theme changes when set to "Match system".
+4. **No flash on load:** `src/lib/theme/themeInitScript.ts` runs inline before paint. It reads `localStorage['gcs-ui']` (a saved theme that's no longer offered, such as the removed "system", becomes the default, Dark) and sets `data-theme` (and `data-nav` if the rail is collapsed) on `<html>`.
+5. `src/components/shell/UiSync.tsx` rehydrates the store after mount and keeps the attributes in sync from then on. Themes are Light and Dark only ("Match system" was removed on 2026-12-07).
 6. Custom Tailwind variants: `dark:` (from `data-theme`) and `rail-compact:` (active when `data-nav="collapsed"` **or** the screen is narrower than the `md` breakpoint).
+
+### Logo and app icons
+- `config/brand_config.ts` holds the logo: a game controller (light body, dark D-pad and start/select, one green button) on a violet gradient tile. Its colors come from the theme tokens. `src/lib/brand/logoSvg.ts` `buildLogoSvg()` draws it as SVG.
+- `src/app/icon.tsx` serves it as the browser tab icon (SVG, `/icon`). `src/app/apple-icon.tsx` serves the iPhone/iPad home-screen icon (180px PNG via `ImageResponse`, square, because iOS rounds the corners itself). Next.js adds both `<link>` tags. Both paths are in `ACCESS_OPEN_PREFIXES`, so they load before the access password is entered.
 
 ### Components (Phase 1)
 - **Shell** (`src/components/shell/`): `NavRail` (sections from `NAV_ITEMS`, active signal bar, collapse toggle, compact theme switcher), `ThemeSwitcher` (radio group; `compact`/`full`), `UiSync`, `SectionHeader`, `EmptyState`, `navIcons` (config icon key → lucide icon).
@@ -338,6 +342,8 @@ Layout presets and app settings are saved through `/api/state/:name` rather than
 | `ANTHROPIC_API_KEY` | Claude API for promo ad copy (Phase 6b) and AI gameplay coding (after V1). Added to `.env.example` in Phase 6b |
 
 ## 12. Change Log
+
+- 2026-12-07: Removed the "Match system" theme (Light and Dark remain; Dark is the default, and saved "system" choices become Dark). Removed `resolveTheme.ts` and `SYSTEM_LIGHT_QUERY`. Added the controller logo as the browser tab icon and the home-screen icon (`config/brand_config.ts`, `src/lib/brand/logoSvg.ts`, `src/app/icon.tsx`, `src/app/apple-icon.tsx`).
 
 - 2026-12-05: **Phase 10 implemented**: small-screen Workspace (one panel at a time) and phone bottom nav, skip link and F6 region cycling, stronger focus rings, automated contrast checks (light theme colors adjusted), loading skeletons, load-error states with Try again, saved-state failure toasts with retry, Undo for deleting assets, projects, and layout presets and for discarding results (server-side file cleanup on delete), new unit and e2e tests. Fixed: the last-open project was forgotten when a page first loaded (a store change written before the saved value was read).
 
