@@ -26,7 +26,7 @@ The app has a left navigation column with these sections:
 | Section | Status | Purpose |
 |---|---|---|
 | **Workspace** | V1 | The main creative area: customizable panels for the active project |
-| **Projects** | V1 | List of game projects with key details. **Edit** opens one in the Workspace |
+| **Projects** | V1 | List of game projects with key details. Clicking a project opens it in the Workspace |
 | **Settings** | V1 | App-wide settings (not project settings, which live inside each project) |
 | **Costs & Revenue** | After V1 | Spending, earnings, and projections per game |
 

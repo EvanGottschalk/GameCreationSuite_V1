@@ -1,6 +1,6 @@
 # App UI Architecture
 
-**Last updated:** 2026-12-05
+**Last updated:** 2026-12-29
 **Status:** **Shell implemented (Phase 1):** NavRail, the three section routes, the theme switcher, and the base primitives. **Workspace panels and layout presets implemented (Phase 2)** with placeholder panel content. **Projects, Create Project, Project Settings, and the Workspace project switcher implemented (Phase 3).** **App Settings implemented (Phase 4).** **Reference Board, Asset Library, Preview, Inspector, Category Guide, and the Generation panel's reference summary implemented (Phase 5).** **Generation panel (game assets) implemented (Phase 6).** **Promotional mode and the Ad Composer implemented (Phase 6b).** **Device Preview, the /play game page, and Project Settings → Platforms → Game UI profiles implemented (Phase 7).** **Project Settings → Export (details, icon and splash, store checklist, web and native downloads) and Device Preview screenshot capture implemented (Phase 8).** This maps how every section, menu, and panel connects, based on `Plans/1 - Initial Development Plan.md`. Update it as the UI is built.
 
 ---
@@ -64,9 +64,8 @@ NavRail
  │                          │      **Platform focus: Mobile first | Web first*** (no default), tags)
  │                          │     ─► (on create) /workspace?project=<new id>
  │                          ├─ Empty: "No projects yet" · No search match: "No matching projects" + Clear search
- │                          └─ Project card/row (monogram cover, 2D chip, name, description, Platform Focus badge,
- │                               tags, "No assets yet", "Edited …")
- │                               ├─ "Edit" ────────────► /workspace?project=<id>
+ │                          └─ Project card/row (cover, name, description, tags, "No assets yet", "Edited …")
+ │                               ├─ Click anywhere on it ─► /workspace?project=<id>
  │                               └─ ⋯ menu: Project settings ─► /projects/<id>/settings
  │                                          Duplicate ("<name> copy") · Archive / Restore · Delete… (confirm modal)
  │
@@ -194,6 +193,8 @@ Panels never call each other directly. All connections go through the shared sto
 **Games made with the suite** are fully responsive on both desktop and mobile. Each game has separate mobile and desktop UI profiles, which you can view in the Device Preview panel. See `App Software Architecture.md` §8b.
 
 ## 7. Change Log
+
+- 2026-12-29: Projects page: a click anywhere on a project card or row opens it (the ⋯ menu still opens its menu). Removed the Edit button and the game type ("2D") and Platform Focus ("Mobile first") tags from cards and rows.
 
 - 2026-12-07: The theme choice is Light or Dark (default Dark). "Match system" was removed from the NavRail switcher and Settings → Appearance. The browser tab shows the new logo: a game controller on a violet tile.
 

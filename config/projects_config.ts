@@ -54,8 +54,6 @@ export const PROJECTS_TEXT = {
   noMatchBody: 'Try another search, or clear it to see every project.',
   clearSearch: 'Clear search',
   // Cards and rows
-  edit: 'Edit',
-  editLabel: (name: string) => `Edit ${name} in the Workspace`,
   moreActions: (name: string) => `More actions for ${name}`,
   settings: 'Project settings',
   duplicate: 'Duplicate',

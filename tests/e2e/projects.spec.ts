@@ -1,4 +1,5 @@
 import { expect, test, type Page } from './fixtures';
+import { GAME_TYPES } from '../../config/game_platform_config';
 import { PANELS } from '../../config/panel_config';
 import {
   CREATE_PROJECT_TEXT,
@@ -47,8 +48,31 @@ test('creating a project requires a name and platform focus, then opens it', asy
   await expect(page.getByRole('tab', { name: PANELS.generation.title, exact: true })).toBeVisible();
 
   await page.goto(ROUTES.projects);
-  await expect(card(page, 'Neon Drift')).toContainText(focusLabel('web_first'));
-  await expect(card(page, 'Neon Drift')).toContainText('racing');
+  const neon = card(page, 'Neon Drift');
+  await expect(neon).toContainText('racing');
+  // Cards show neither the platform nor the game type, and have no separate Edit button.
+  await expect(neon).not.toContainText(focusLabel('web_first'));
+  await expect(neon).not.toContainText(GAME_TYPES[0].label);
+  await expect(neon.getByRole('link')).toHaveCount(1);
+
+  // The ⋯ menu opens its menu, not the project.
+  await neon.getByRole('button', { name: PROJECTS_TEXT.moreActions('Neon Drift') }).click();
+  await expect(page.getByRole('menuitem', { name: PROJECTS_TEXT.settings })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(new RegExp(`${ROUTES.projects}$`));
+
+  // A click anywhere on the card (here, its bottom-left corner, by the asset count) opens it.
+  const box = await neon.boundingBox();
+  await neon.click({ position: { x: 16, y: (box?.height ?? 0) - 16 } });
+  await expect(page).toHaveURL(/\/workspace\?project=/);
+  await expect(page.getByRole('button', { name: 'Neon Drift' })).toBeVisible();
+
+  // So does Enter on its link, in list view too.
+  await page.goto(ROUTES.projects);
+  await page.getByRole('button', { name: PROJECTS_TEXT.listView }).click();
+  await card(page, 'Neon Drift').getByRole('link', { name: 'Neon Drift' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/workspace\?project=/);
 });
 
 test('projects can be searched, duplicated, archived, and deleted', async ({ page }) => {
